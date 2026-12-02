@@ -9,7 +9,6 @@ import '../../home/presentation/home_screen.dart';
 import '../../catalog/presentation/catalog_providers.dart';
 import '../domain/game_models.dart';
 import 'game_play_controller.dart';
-import 'game_ui_logic.dart';
 import 'game_widgets.dart';
 
 /// Full-screen gameplay. The existing category -> levels route pushes this
@@ -34,8 +33,7 @@ class PrufaniGameScreen extends ConsumerWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text('Раскрыть букву?'),
         content: const Text(
-          'Подсказка откроет только выбранную клетку. '
-          'Одна подсказка будет списана сервером.',
+          'Откроется буква в выбранной клетке. Расход: 1 подсказка.',
         ),
         actions: [
           TextButton(
@@ -48,132 +46,6 @@ class PrufaniGameScreen extends ConsumerWidget {
       ),
     );
     if (approved == true) await controller.revealSelected();
-  }
-
-  Future<void> _openNotebook(BuildContext context,
-      PrufaniGameController controller, GamePlayState state) async {
-    final cell = selectedCell(state.attempt, state.selectedPosition);
-    if (cell?.number == null) return;
-    final number = cell!.number!;
-    PuzzleNote? existing;
-    for (final note in state.attempt.notes) {
-      if (note.number == number) {
-        existing = note;
-        break;
-      }
-    }
-    final letterController =
-        TextEditingController(text: existing?.letter ?? '');
-    final commentController =
-        TextEditingController(text: existing?.comment ?? '');
-    try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: PrufaniColors.cream,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        builder: (sheetContext) {
-          var saving = false;
-          var error = '';
-          return StatefulBuilder(
-            builder: (context, setSheetState) => Padding(
-              padding: EdgeInsets.fromLTRB(21, 20, 21,
-                  MediaQuery.viewInsetsOf(sheetContext).bottom + 25),
-              child: SingleChildScrollView(
-                  child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Блокнот',
-                      style: TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w900,
-                          color: PrufaniColors.ink)),
-                  const SizedBox(height: 6),
-                  Text('Число $number · это догадка, не игровой ответ',
-                      style: const TextStyle(
-                          color: PrufaniColors.muted, fontSize: 12.5)),
-                  const SizedBox(height: 15),
-                  TextField(
-                    controller: letterController,
-                    maxLength: 1,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Возможная буква (необязательно)',
-                      border: OutlineInputBorder(),
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: commentController,
-                    minLines: 2,
-                    maxLines: 3,
-                    maxLength: 200,
-                    decoration: const InputDecoration(
-                      labelText: 'Заметка',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  if (error.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(error,
-                          style: const TextStyle(color: Colors.redAccent)),
-                    ),
-                  SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: saving
-                            ? null
-                            : () async {
-                                final raw = letterController.text.trim();
-                                final letter = raw.isEmpty
-                                    ? null
-                                    : normalizedKeyboardLetter(raw);
-                                if (raw.isNotEmpty && letter == null) {
-                                  setSheetState(() =>
-                                      error = 'Введи одну русскую букву.');
-                                  return;
-                                }
-                                setSheetState(() {
-                                  saving = true;
-                                  error = '';
-                                });
-                                final saved = await controller.saveNote(
-                                  number: number,
-                                  letter: letter,
-                                  comment: commentController.text.trim(),
-                                );
-                                if (saved && sheetContext.mounted) {
-                                  Navigator.of(sheetContext).pop();
-                                } else if (sheetContext.mounted) {
-                                  setSheetState(() {
-                                    saving = false;
-                                    error =
-                                        'Не удалось сохранить. Проверь соединение.';
-                                  });
-                                }
-                              },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: PrufaniColors.primaryDark,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: const Text('Сохранить заметку'),
-                      )),
-                ],
-              )),
-            ),
-          );
-        },
-      );
-    } finally {
-      letterController.dispose();
-      commentController.dispose();
-    }
   }
 
   Future<void> _goHome(BuildContext context, WidgetRef ref,
@@ -251,7 +123,7 @@ class PrufaniGameScreen extends ConsumerWidget {
         child: Scaffold(
           backgroundColor: PrufaniColors.cream,
           resizeToAvoidBottomInset: true,
-          // The notebook, hint action and keyboard have their own fixed area.
+          // The hint action and keyboard have their own fixed area.
           // Scrolling a long quote cannot move them off-screen.
           bottomNavigationBar: SafeArea(
             top: false,
@@ -312,8 +184,6 @@ class PrufaniGameScreen extends ConsumerWidget {
                                 enabled: state.canType,
                                 onHint: () =>
                                     _confirmHint(context, controller, state),
-                                onNotes: () =>
-                                    _openNotebook(context, controller, state),
                               ),
                               const SizedBox(height: 5),
                               PrufaniKeyboard(
