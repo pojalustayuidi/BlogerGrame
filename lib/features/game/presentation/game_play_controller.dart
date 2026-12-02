@@ -167,12 +167,17 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       final result = await (game as ForfeitableGameRepository)
           .abandonAttempt(state.attempt.id);
       if (!mounted) return false;
-      state = state.copyWith(wallet: result.wallet, busy: false);
+      state = state.copyWith(wallet: result.wallet, busy: false, isError: false,
+          message: result.charged ? '−1 жизнь за выход. Осталось: ${result.wallet.lives}.' : null);
       return result.abandoned;
     } catch (error) {
       if (mounted)
         state = state.copyWith(
-            busy: false, message: 'Не удалось выйти: $error', isError: true);
+            busy: false,
+            message: error is BackendException && error.code == 'NOT_IMPLEMENTED_YET'
+                ? 'Запущена старая версия сервера. Обнови бэкенд для выхода из раунда.'
+                : 'Не удалось подтвердить выход. Проверь соединение и повтори.',
+            isError: true);
       return false;
     }
   }
@@ -188,6 +193,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       if (!mounted) return;
       state = state.copyWith(
         attempt: result.attempt,
+        message: '−1 жизнь за продолжение. Осталось: ${result.wallet.lives}. Ещё 3 попытки.',
         wallet: result.wallet,
         busy: false,
         selectedPosition: firstEditablePosition(result.attempt),
@@ -479,6 +485,9 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       feedbackPosition: command.position,
       feedbackLetter: command.letter,
       wrongFlash: !result.correct,
+      message: result.lostLife
+          ? '−1 жизнь за ошибки.${result.wallet == null ? '' : ' Осталось: ${result.wallet!.lives}.'}'
+          : null,
     );
     if (!result.correct) _scheduleFeedbackClear();
 

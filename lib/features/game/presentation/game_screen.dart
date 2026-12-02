@@ -79,6 +79,10 @@ class PrufaniGameScreen extends ConsumerWidget {
       if (confirmed != true || !context.mounted) return;
       final success = await controller.forfeit();
       if (!success || !context.mounted) return;
+      final notice = controller.snapshot.message;
+      if (notice != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
+      }
     }
     ref.invalidate(homeOverviewProvider);
     if (state.isSolved) ref.invalidate(catalogCategoriesProvider);
