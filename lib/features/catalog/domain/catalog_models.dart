@@ -15,6 +15,7 @@ class LevelSummary {
   final String difficulty;
   final bool completed;
   final bool preview;
+  final int stars;
 
   const LevelSummary({
     required this.id,
@@ -24,5 +25,6 @@ class LevelSummary {
     required this.difficulty,
     required this.completed,
     required this.preview,
+    this.stars = 0,
   });
 }

@@ -203,29 +203,33 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
     }
   }
 
-  /// Current MVP skips the optional author quiz and displays server reveal.
-  Future<void> finishWithoutBonus() async {
+  Future<void> finishWithoutBonus() => answerAuthor(null);
+
+  Future<void> answerAuthor(String? creatorId) async {
     if (!mounted ||
         !state.canLeave ||
         !state.isSolved ||
         state.attempt.reveal != null) return;
-    state = state.copyWith(busy: true, message: null);
+    state = state.copyWith(busy: true, message: null, isError: false);
     try {
-      if (!state.attempt.bonusAnswered) {
-        try {
-          await _game.answerBonus(
-              attemptId: state.attempt.id, guessedCreatorId: null);
-        } on BackendException catch (error) {
-          if (error.code != 'BONUS_ALREADY_ANSWERED') rethrow;
+      try {
+        final result = await _game.answerBonus(
+            attemptId: state.attempt.id, guessedCreatorId: creatorId);
+        if (mounted && result.wallet != null) {
+          state = state.copyWith(wallet: result.wallet);
         }
+      } on BackendException catch (error) {
+        if (error.code != 'BONUS_ALREADY_ANSWERED') rethrow;
       }
       final fresh = await _game.getAttempt(state.attempt.id);
+      if (!mounted) return;
+      await _reloadWallet();
       if (mounted) state = state.copyWith(busy: false, attempt: fresh);
-    } catch (error) {
+    } catch (_) {
       if (mounted)
         state = state.copyWith(
             busy: false,
-            message: 'Не удалось завершить: $error',
+            message: 'Не удалось проверить ответ. Попробуй ещё раз.',
             isError: true);
     }
   }
@@ -291,10 +295,6 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
         feedbackLetter: null,
       );
       await _reloadWallet();
-      // This MVP has no author quiz, so finish the optional step automatically.
-      if (mounted && state.isSolved && state.attempt.reveal == null) {
-        await finishWithoutBonus();
-      }
     } catch (_) {
       if (!mounted) return;
       state = state.copyWith(
@@ -452,6 +452,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       final confirmedCell = result.cell;
       final PuzzleAttempt fresh;
       if (result.solved ||
+          result.lostLife ||
           result.replayed ||
           (result.correct && confirmedCell?.position != command.position)) {
         fresh = await _game.getAttempt(command.attemptId);
@@ -507,9 +508,6 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
         isError: true,
       );
     }
-    if (mounted && state.isSolved && state.attempt.reveal == null) {
-      await finishWithoutBonus();
-    }
   }
 
   Future<bool> revealSelected() async {
@@ -528,6 +526,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       state = state.copyWith(
         attempt: fresh,
         wallet: result.wallet ?? state.wallet,
+        earnedCoins: result.rewardCoins,
         selectedPosition: nextEditablePosition(fresh, position),
         busy: false,
         wrongFlash: false,

@@ -36,12 +36,16 @@ class BonusReveal {
   final String? creator, sourceUrl;
   final bool sourceVerified;
   final String mediaRights;
+  final String? bonusResult;
+  final int bonusCoins;
   const BonusReveal(
       {required this.quote,
       required this.creator,
       required this.sourceUrl,
       required this.sourceVerified,
-      required this.mediaRights});
+      required this.mediaRights,
+      this.bonusResult,
+      this.bonusCoins = 0});
 }
 
 class PuzzleAttempt {

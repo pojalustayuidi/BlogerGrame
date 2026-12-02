@@ -64,16 +64,16 @@ class PrufaniGameScreen extends ConsumerWidget {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(23)),
                   title: const Text('Выйти из уровня?'),
-                  content: const Text(
-                      'Выход завершит текущий раунд и спишет 1 жизнь. '
-                      'Чтобы не потерять прогресс, заверши цитату.'),
+                  content: Text(state.attempt.mistakes > 0
+                      ? 'Буквы сбросятся. За выход после ошибки спишется 1 жизнь.'
+                      : 'Введённые буквы сбросятся. Шифр останется прежним.'),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(dialogContext, false),
                         child: const Text('Остаться')),
                     FilledButton(
                         onPressed: () => Navigator.pop(dialogContext, true),
-                        child: const Text('Выйти · −1 жизнь')),
+                        child: const Text('Выйти')),
                   ]));
       if (confirmed != true || !context.mounted) return;
       final success = await controller.forfeit();
@@ -149,7 +149,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                                 ? Icons.check_circle_rounded
                                 : Icons.home_rounded),
                             label: Text(state.attempt.reveal == null
-                                ? 'Завершить уровень'
+                                ? 'Пропустить блиц'
                                 : 'На главную'),
                             style: FilledButton.styleFrom(
                               backgroundColor: PrufaniColors.primaryDark,
@@ -163,14 +163,13 @@ class PrufaniGameScreen extends ConsumerWidget {
                               child: SizedBox(
                                   width: double.infinity,
                                   child: FilledButton.icon(
-                                    onPressed: state.busy ||
-                                            (state.wallet?.lives ?? 0) == 0
+                                    onPressed: state.busy
                                         ? null
                                         : () =>
                                             _restart(context, ref, controller),
                                     icon: const Icon(Icons.refresh_rounded),
                                     label: Text((state.wallet?.lives ?? 0) == 0
-                                        ? 'Нет жизней · дождись восстановления'
+                                        ? 'Проверить запас жизней'
                                         : 'Начать заново'),
                                     style: FilledButton.styleFrom(
                                         backgroundColor:
@@ -255,7 +254,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                       Expanded(
                         child: complete
                             ? SingleChildScrollView(
-                                child: _SolvedPanel(state: state))
+                                child: _SolvedPanel(state: state, onAnswer: controller.answerAuthor))
                             : ended
                                 ? SingleChildScrollView(
                                     child: _RoundEndedPanel(state: state))
@@ -572,11 +571,17 @@ class _GameStatusBanner extends StatelessWidget {
 }
 
 class _SolvedPanel extends StatelessWidget {
-  const _SolvedPanel({required this.state});
+  const _SolvedPanel({required this.state, required this.onAnswer});
   final GamePlayState state;
+  final ValueChanged<String> onAnswer;
   @override
   Widget build(BuildContext context) {
     final reveal = state.attempt.reveal;
+    final quote = state.attempt.layout
+        .map((cell) => cell.given ?? cell.letter ?? cell.separator ?? '')
+        .join();
+    final usedHint = state.attempt.layout.any((cell) => cell.hinted);
+    final stars = usedHint ? 1 : state.attempt.mistakes == 0 ? 3 : 2;
     final start = state.attempt.startedAt;
     final end = state.attempt.completedAt;
     final duration =
@@ -600,6 +605,11 @@ class _SolvedPanel extends StatelessWidget {
                 fontSize: 23,
                 fontWeight: FontWeight.w900,
                 color: PrufaniColors.primaryDark)),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < 3; i++)
+            Icon(i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                color: PrufaniColors.primaryDark),
+        ]),
         const SizedBox(height: 12),
         if (reveal != null) ...[
           Text('«${reveal.quote}»',
@@ -609,17 +619,33 @@ class _SolvedPanel extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: PrufaniColors.ink)),
           const SizedBox(height: 8),
+          if (reveal.bonusResult == 'correct')
+            Text(reveal.bonusCoins > 0
+                ? 'Верно! +${reveal.bonusCoins} монет за блиц'
+                : 'Автор угадан!'),
+          if (reveal.bonusResult == 'incorrect') const Text('Автор не угадан'),
           Text(reveal.creator ?? 'Автор не указан',
               style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: PrufaniColors.primaryDark)),
         ] else ...[
-          const Text(
-              'Цитата разгадана! Нажми «Завершить уровень», '
-              'чтобы узнать автора. Дополнительный вопрос пока пропускаем.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: PrufaniColors.ink)),
+          Text('«$quote»', textAlign: TextAlign.center),
+          const SizedBox(height: 10),
+          if (state.attempt.bonusOptions.length == 4) ...[
+            const Text('Кто это сказал?',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            for (final option in state.attempt.bonusOptions)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  onPressed: state.busy ? null : () => onAnswer(option.id),
+                  child: Text(option.name),
+                ),
+              ),
+          ] else
+            const Text('Блиц для этой цитаты недоступен.'),
         ],
         const SizedBox(height: 13),
         Wrap(
@@ -685,8 +711,7 @@ class _RoundEndedPanel extends StatelessWidget {
         const SizedBox(height: 8),
         const Text(
             'Три ошибки — потеряна одна жизнь. '
-            'Начни заново с чистого поля. Сохранение для особых режимов '
-            'появится позже.',
+            'Начни заново с чистого поля. Цифры останутся прежними.',
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 13, height: 1.35, color: PrufaniColors.ink)),

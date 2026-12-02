@@ -190,11 +190,12 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
 
   Future<void> _openLevel(
       LevelSummary level, PuzzleAttempt? knownAttempt) async {
-    if (_opening || level.completed) return;
+    if (_opening) return;
     final available =
         ref.read(catalogLevelsProvider(widget.categorySlug)).valueOrNull;
     if (available == null ||
-        !mayStartLevel(level: level, levels: available, lives: 1)) {
+        (!level.completed &&
+            !mayStartLevel(level: level, levels: available, lives: 1))) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Сначала пройди предыдущий уровень.')));
       return;
@@ -203,7 +204,7 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
     try {
       final currentWallet = await ref.read(economyRepositoryProvider).wallet();
       if (!mounted) return;
-      if (currentWallet.lives <= 0) {
+      if (currentWallet.lives <= 0 && !level.completed) {
         ref.invalidate(homeOverviewProvider);
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Нет жизней. Дождись восстановления.')));
@@ -655,8 +656,8 @@ class _LevelBoard extends StatelessWidget {
                     level: level,
                     status: _status(level),
                     onTap: !opening &&
-                            level.id == recommendedId &&
-                            (lives ?? 0) > 0
+                            (level.completed ||
+                              (level.id == recommendedId && (lives ?? 0) > 0))
                         ? () => onLevel(level)
                         : null,
                   ),
