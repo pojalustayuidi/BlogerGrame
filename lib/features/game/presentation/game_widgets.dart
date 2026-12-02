@@ -597,11 +597,13 @@ class PrufaniKeyboard extends StatelessWidget {
     required this.onKey,
     required this.enabled,
     this.attempt,
+    this.compact = false,
   });
 
   final ValueChanged<String> onKey;
   final bool enabled;
   final PuzzleAttempt? attempt;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -609,7 +611,7 @@ class PrufaniKeyboard extends StatelessWidget {
         ? const <String, PrufaniKeyProgress>{}
         : keyboardProgress(attempt!);
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 9, 6, 8),
+      padding: EdgeInsets.fromLTRB(6, compact ? 6 : 9, 6, compact ? 6 : 8),
       decoration: BoxDecoration(
         color: const Color(0xFFF0E0FF),
         borderRadius: BorderRadius.circular(21),
@@ -629,6 +631,7 @@ class PrufaniKeyboard extends StatelessWidget {
                   child: _LetterKey(
                 letter: russianKeyboardRows[rowIndex][i],
                 enabled: enabled,
+                height: compact ? 36 : 44,
                 progress: states[russianKeyboardRows[rowIndex][i]] ??
                     PrufaniKeyProgress.unknown,
                 onTap: () => onKey(russianKeyboardRows[rowIndex][i]),
@@ -638,12 +641,12 @@ class PrufaniKeyboard extends StatelessWidget {
             ],
           ]),
           if (rowIndex != russianKeyboardRows.length - 1)
-            const SizedBox(height: 6),
+            SizedBox(height: compact ? 4 : 6),
         ],
         const SizedBox(height: 7),
-        const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 4, children: [
           _KeyLegend(color: Color(0xFFFFE3A0), label: 'Есть ещё клетки'),
-          SizedBox(width: 12),
+
           _KeyLegend(color: Color(0xFFD6F4E5), label: 'Все заполнены'),
         ]),
       ]),
@@ -682,11 +685,13 @@ class _LetterKey extends StatefulWidget {
   const _LetterKey({
     required this.letter,
     required this.enabled,
+    required this.height,
     required this.progress,
     required this.onTap,
   });
   final String letter;
   final bool enabled;
+  final double height;
   final PrufaniKeyProgress progress;
   final VoidCallback onTap;
 
@@ -735,7 +740,7 @@ class _LetterKeyState extends State<_LetterKey> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              height: 44,
+              height: widget.height,
               decoration: BoxDecoration(
                 color: background,
                 borderRadius: BorderRadius.circular(9),
@@ -756,9 +761,7 @@ class _LetterKeyState extends State<_LetterKey> {
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
-                          color: widget.enabled
-                              ? foreground
-                              : foreground.withValues(alpha: .6))),
+                          color: foreground)),
                 )),
                 if (complete)
                   const Positioned(

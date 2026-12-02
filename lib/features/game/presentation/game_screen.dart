@@ -320,6 +320,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                                 attempt: state.attempt,
                                 enabled: state.canType,
                                 onKey: controller.input,
+                                compact: MediaQuery.sizeOf(context).height < 640,
                               ),
                             ]),
                 ),
@@ -344,11 +345,14 @@ class PrufaniGameScreen extends ConsumerWidget {
                         attempt: state.attempt,
                         exitEnabled: state.canLeave,
                       ),
-                      if (state.initializing || state.busy) ...[
-                        const SizedBox(height: 5),
-                        const LinearProgressIndicator(
-                            color: PrufaniColors.primary, minHeight: 3),
-                      ],
+                      const SizedBox(height: 5),
+                      SizedBox(
+                        height: 3,
+                        child: state.initializing || state.busy
+                            ? const LinearProgressIndicator(
+                                color: PrufaniColors.primary, minHeight: 3)
+                            : null,
+                      ),
                       if (warning != null) ...[
                         const SizedBox(height: 6),
                         _GameStatusBanner(
@@ -359,11 +363,10 @@ class PrufaniGameScreen extends ConsumerWidget {
                               : null,
                           retryLabel: hasPending ? 'Повторить' : 'Обновить',
                         ),
-                      ] else if (hasPending) ...[
+                      ] else if (hasPending && !state.busy) ...[
                         const SizedBox(height: 6),
                         _GameStatusBanner(
-                          message: 'Ввод ожидает ответа сервера. '
-                              'Повтори запрос с тем же ID.',
+                          message: 'Осталась непроверенная буква. Повтори ввод.',
                           error: true,
                           onRetry: state.busy ? null : controller.retry,
                           retryLabel: 'Повторить',
@@ -393,7 +396,9 @@ class PrufaniGameScreen extends ConsumerWidget {
                                         : null,
                                     feedbackPosition: state.feedbackPosition,
                                     feedbackLetter: state.feedbackLetter,
-                                    enabled: !state.busy && !hasPending,
+                                    enabled: !state.busy &&
+                                        !hasPending &&
+                                        !state.needsRefresh,
                                     onSelect: controller.select,
                                   ),
                       ),
