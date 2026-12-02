@@ -36,17 +36,22 @@ class BonusReveal {
   final String? creator, sourceUrl;
   final bool sourceVerified;
   final String mediaRights;
+  final String? bonusResult;
+  final int bonusCoins;
   const BonusReveal(
       {required this.quote,
       required this.creator,
       required this.sourceUrl,
       required this.sourceVerified,
-      required this.mediaRights});
+      required this.mediaRights,
+      this.bonusResult,
+      this.bonusCoins = 0});
 }
 
 class PuzzleAttempt {
   final String id, levelId, category, status;
   final int levelNumber, mistakes, triesRemaining, triesPerLife;
+  final bool paidRound;
   final List<PuzzleCell> layout;
   final List<PuzzleNote> notes;
   final List<BonusChoice> bonusOptions;
@@ -62,6 +67,7 @@ class PuzzleAttempt {
       required this.mistakes,
       required this.triesRemaining,
       required this.triesPerLife,
+      this.paidRound = false,
       required this.layout,
       required this.notes,
       required this.bonusOptions,

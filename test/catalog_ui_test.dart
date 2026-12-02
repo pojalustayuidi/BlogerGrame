@@ -7,13 +7,14 @@ import 'package:blogergrame/features/catalog/presentation/catalog_widgets.dart';
 const _category =
     GameCategory(slug: 'streamers', title: 'Стримеры', levels: 22);
 
-LevelSummary _level(int number, {bool completed = false}) => LevelSummary(
+LevelSummary _level(int number, {bool completed = false, int stars = 0}) => LevelSummary(
       id: 'level-$number',
       category: 'streamers',
       number: number,
       letters: 28,
       difficulty: 'easy',
       completed: completed,
+      stars: stars,
       preview: false,
     );
 
@@ -36,16 +37,16 @@ void main() {
     expect(partial.percent, 50);
   });
 
-  testWidgets('a completed tile shows completion without a star rating',
+  testWidgets('a completed tile displays earned stars',
       (tester) async {
     await tester.pumpWidget(_tile(
-      level: _level(7, completed: true),
+      level: _level(7, completed: true, stars: 2),
       status: PrufaniLevelTileStatus.completed,
     ));
 
     expect(find.text('7'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.star_rounded), findsNothing);
+    expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
+    expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

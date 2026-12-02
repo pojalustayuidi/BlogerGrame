@@ -215,7 +215,7 @@ class PrufaniLevelTile extends StatelessWidget {
     final icon = status.icon;
 
     return Semantics(
-      label: 'Уровень ${level.number}, ${status.label}',
+      label: 'Уровень ${level.number}, ${status.label}, ${level.stars} из 3 звёзд',
       button: onTap != null,
       enabled: onTap != null,
       onTap: onTap,
@@ -257,7 +257,13 @@ class PrufaniLevelTile extends StatelessWidget {
                   ),
                   SizedBox(
                     height: 16,
-                    child: icon == null ? null : Icon(icon, size: 16, color: ink),
+                    child: level.completed
+                        ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            for (var i = 0; i < 3; i++)
+                              Icon(i < level.stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                                  size: 12, color: ink),
+                          ])
+                        : icon == null ? null : Icon(icon, size: 16, color: ink),
                   ),
                 ],
               ),

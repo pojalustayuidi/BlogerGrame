@@ -199,15 +199,11 @@ void main() {
     expect(find.text('Ачивки'), findsOneWidget);
     expect(find.text('Магазин'), findsOneWidget);
     expect(find.text('Профиль'), findsOneWidget);
-    expect(find.text('Выбрать категорию'), findsOneWidget);
-    expect(
-        find.ancestor(
-            of: find.text('Выбрать категорию'),
-            matching: find.byType(PrufaniPrimaryButton)),
-        findsOneWidget);
+    expect(find.text('Сменить'), findsOneWidget);
+    expect(find.byType(PrufaniPrimaryButton), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pump();
-    expect(find.text('Больше наград!'), findsOneWidget);
+    expect(find.text('Неделя подарков'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -262,15 +258,8 @@ void main() {
       child: const MaterialApp(home: PrufaniHomeScreen()),
     )));
     await tester.pumpAndSettle();
-    expect(find.text('В ПРОЦЕССЕ'), findsOneWidget);
-    await tester.tap(find.text('Выбрать категорию'));
-    await tester.pumpAndSettle();
-    expect(find.byType(PrufaniCategoriesPage), findsOneWidget);
-    expect(find.text('Стримеры'), findsWidgets);
-    // No level attempt is started automatically when packs are opened.
-    expect(find.byType(PrufaniLevelsPage), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('streamers')));
+    expect(find.text('Продолжить · уровень 1'), findsOneWidget);
+    await tester.tap(find.textContaining('Пройдено '));
     await tester.pumpAndSettle();
     expect(find.byType(PrufaniLevelsPage), findsOneWidget);
     expect(find.text('Продолжить уровень 1'), findsOneWidget);

@@ -14,4 +14,5 @@ LevelSummary levelFromJson(Map<String, dynamic> json) => LevelSummary(
       difficulty: json['difficulty'] as String,
       completed: json['completed'] == true,
       preview: json['preview'] == true,
+      stars: (json['stars'] as num?)?.toInt() ?? 0,
     );

@@ -9,7 +9,6 @@ import '../../home/presentation/home_screen.dart';
 import '../../catalog/presentation/catalog_providers.dart';
 import '../domain/game_models.dart';
 import 'game_play_controller.dart';
-import 'game_ui_logic.dart';
 import 'game_widgets.dart';
 
 /// Full-screen gameplay. The existing category -> levels route pushes this
@@ -34,8 +33,7 @@ class PrufaniGameScreen extends ConsumerWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text('Раскрыть букву?'),
         content: const Text(
-          'Подсказка откроет только выбранную клетку. '
-          'Одна подсказка будет списана сервером.',
+          'Откроется буква в выбранной клетке. Расход: 1 подсказка.',
         ),
         actions: [
           TextButton(
@@ -48,132 +46,6 @@ class PrufaniGameScreen extends ConsumerWidget {
       ),
     );
     if (approved == true) await controller.revealSelected();
-  }
-
-  Future<void> _openNotebook(BuildContext context,
-      PrufaniGameController controller, GamePlayState state) async {
-    final cell = selectedCell(state.attempt, state.selectedPosition);
-    if (cell?.number == null) return;
-    final number = cell!.number!;
-    PuzzleNote? existing;
-    for (final note in state.attempt.notes) {
-      if (note.number == number) {
-        existing = note;
-        break;
-      }
-    }
-    final letterController =
-        TextEditingController(text: existing?.letter ?? '');
-    final commentController =
-        TextEditingController(text: existing?.comment ?? '');
-    try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: PrufaniColors.cream,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        builder: (sheetContext) {
-          var saving = false;
-          var error = '';
-          return StatefulBuilder(
-            builder: (context, setSheetState) => Padding(
-              padding: EdgeInsets.fromLTRB(21, 20, 21,
-                  MediaQuery.viewInsetsOf(sheetContext).bottom + 25),
-              child: SingleChildScrollView(
-                  child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Блокнот',
-                      style: TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w900,
-                          color: PrufaniColors.ink)),
-                  const SizedBox(height: 6),
-                  Text('Число $number · это догадка, не игровой ответ',
-                      style: const TextStyle(
-                          color: PrufaniColors.muted, fontSize: 12.5)),
-                  const SizedBox(height: 15),
-                  TextField(
-                    controller: letterController,
-                    maxLength: 1,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Возможная буква (необязательно)',
-                      border: OutlineInputBorder(),
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: commentController,
-                    minLines: 2,
-                    maxLines: 3,
-                    maxLength: 200,
-                    decoration: const InputDecoration(
-                      labelText: 'Заметка',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  if (error.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(error,
-                          style: const TextStyle(color: Colors.redAccent)),
-                    ),
-                  SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: saving
-                            ? null
-                            : () async {
-                                final raw = letterController.text.trim();
-                                final letter = raw.isEmpty
-                                    ? null
-                                    : normalizedKeyboardLetter(raw);
-                                if (raw.isNotEmpty && letter == null) {
-                                  setSheetState(() =>
-                                      error = 'Введи одну русскую букву.');
-                                  return;
-                                }
-                                setSheetState(() {
-                                  saving = true;
-                                  error = '';
-                                });
-                                final saved = await controller.saveNote(
-                                  number: number,
-                                  letter: letter,
-                                  comment: commentController.text.trim(),
-                                );
-                                if (saved && sheetContext.mounted) {
-                                  Navigator.of(sheetContext).pop();
-                                } else if (sheetContext.mounted) {
-                                  setSheetState(() {
-                                    saving = false;
-                                    error =
-                                        'Не удалось сохранить. Проверь соединение.';
-                                  });
-                                }
-                              },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: PrufaniColors.primaryDark,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: const Text('Сохранить заметку'),
-                      )),
-                ],
-              )),
-            ),
-          );
-        },
-      );
-    } finally {
-      letterController.dispose();
-      commentController.dispose();
-    }
   }
 
   Future<void> _goHome(BuildContext context, WidgetRef ref,
@@ -192,22 +64,28 @@ class PrufaniGameScreen extends ConsumerWidget {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(23)),
                   title: const Text('Выйти из уровня?'),
-                  content: const Text(
-                      'Выход завершит текущий раунд и спишет 1 жизнь. '
-                      'Чтобы не потерять прогресс, заверши цитату.'),
+                  content: Text(!state.roundPaused &&
+                          state.attempt.mistakes % state.attempt.triesPerLife > 0
+                      ? 'Буквы сбросятся. За выход после ошибки спишется 1 жизнь.'
+                      : 'Введённые буквы сбросятся. Шифр останется прежним.'),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(dialogContext, false),
                         child: const Text('Остаться')),
                     FilledButton(
                         onPressed: () => Navigator.pop(dialogContext, true),
-                        child: const Text('Выйти · −1 жизнь')),
+                        child: const Text('Выйти')),
                   ]));
       if (confirmed != true || !context.mounted) return;
       final success = await controller.forfeit();
       if (!success || !context.mounted) return;
+      final notice = controller.snapshot.message;
+      if (notice != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
+      }
     }
     ref.invalidate(homeOverviewProvider);
+    if (state.isSolved) ref.invalidate(catalogCategoriesProvider);
     Navigator.of(context).pushAndRemoveUntil<void>(
         MaterialPageRoute<void>(builder: (_) => const PrufaniHomeScreen()),
         (route) => false);
@@ -241,6 +119,7 @@ class PrufaniGameScreen extends ConsumerWidget {
     final controller = ref.read(provider.notifier);
     final complete = state.isSolved;
     final ended = state.roundEnded;
+    final paused = state.roundPaused;
     final hasPending = state.pending != null;
     final warning = state.message;
 
@@ -251,7 +130,7 @@ class PrufaniGameScreen extends ConsumerWidget {
         child: Scaffold(
           backgroundColor: PrufaniColors.cream,
           resizeToAvoidBottomInset: true,
-          // The notebook, hint action and keyboard have their own fixed area.
+          // The hint action and keyboard have their own fixed area.
           // Scrolling a long quote cannot move them off-screen.
           bottomNavigationBar: SafeArea(
             top: false,
@@ -276,7 +155,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                                 ? Icons.check_circle_rounded
                                 : Icons.home_rounded),
                             label: Text(state.attempt.reveal == null
-                                ? 'Завершить уровень'
+                                ? 'Пропустить блиц'
                                 : 'На главную'),
                             style: FilledButton.styleFrom(
                               backgroundColor: PrufaniColors.primaryDark,
@@ -284,20 +163,21 @@ class PrufaniGameScreen extends ConsumerWidget {
                             ),
                           ),
                         )
+                      : paused
+                          ? const SizedBox.shrink()
                       : ended
                           ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: SizedBox(
                                   width: double.infinity,
                                   child: FilledButton.icon(
-                                    onPressed: state.busy ||
-                                            (state.wallet?.lives ?? 0) == 0
+                                    onPressed: state.busy
                                         ? null
                                         : () =>
                                             _restart(context, ref, controller),
                                     icon: const Icon(Icons.refresh_rounded),
                                     label: Text((state.wallet?.lives ?? 0) == 0
-                                        ? 'Нет жизней · дождись восстановления'
+                                        ? 'Проверить запас жизней'
                                         : 'Начать заново'),
                                     style: FilledButton.styleFrom(
                                         backgroundColor:
@@ -312,14 +192,13 @@ class PrufaniGameScreen extends ConsumerWidget {
                                 enabled: state.canType,
                                 onHint: () =>
                                     _confirmHint(context, controller, state),
-                                onNotes: () =>
-                                    _openNotebook(context, controller, state),
                               ),
                               const SizedBox(height: 5),
                               PrufaniKeyboard(
                                 attempt: state.attempt,
                                 enabled: state.canType,
                                 onKey: controller.input,
+                                compact: MediaQuery.sizeOf(context).height < 640,
                               ),
                             ]),
                 ),
@@ -344,11 +223,14 @@ class PrufaniGameScreen extends ConsumerWidget {
                         attempt: state.attempt,
                         exitEnabled: state.canLeave,
                       ),
-                      if (state.initializing || state.busy) ...[
-                        const SizedBox(height: 5),
-                        const LinearProgressIndicator(
-                            color: PrufaniColors.primary, minHeight: 3),
-                      ],
+                      const SizedBox(height: 5),
+                      SizedBox(
+                        height: 3,
+                        child: state.initializing || state.busy
+                            ? const LinearProgressIndicator(
+                                color: PrufaniColors.primary, minHeight: 3)
+                            : null,
+                      ),
                       if (warning != null) ...[
                         const SizedBox(height: 6),
                         _GameStatusBanner(
@@ -359,17 +241,16 @@ class PrufaniGameScreen extends ConsumerWidget {
                               : null,
                           retryLabel: hasPending ? 'Повторить' : 'Обновить',
                         ),
-                      ] else if (hasPending) ...[
+                      ] else if (hasPending && !state.busy) ...[
                         const SizedBox(height: 6),
                         _GameStatusBanner(
-                          message: 'Ввод ожидает ответа сервера. '
-                              'Повтори запрос с тем же ID.',
+                          message: 'Осталась непроверенная буква. Повтори ввод.',
                           error: true,
                           onRetry: state.busy ? null : controller.retry,
                           retryLabel: 'Повторить',
                         ),
                       ],
-                      if (!complete &&
+                      if (!complete && !paused && !state.attempt.paidRound &&
                           state.wallet != null &&
                           state.wallet!.lives == 0) ...[
                         const SizedBox(height: 6),
@@ -381,7 +262,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                       Expanded(
                         child: complete
                             ? SingleChildScrollView(
-                                child: _SolvedPanel(state: state))
+                                child: _SolvedPanel(state: state, onAnswer: controller.answerAuthor))
                             : ended
                                 ? SingleChildScrollView(
                                     child: _RoundEndedPanel(state: state))
@@ -393,7 +274,9 @@ class PrufaniGameScreen extends ConsumerWidget {
                                         : null,
                                     feedbackPosition: state.feedbackPosition,
                                     feedbackLetter: state.feedbackLetter,
-                                    enabled: !state.busy && !hasPending,
+                                    enabled: !paused && !state.busy &&
+                                        !hasPending &&
+                                        !state.needsRefresh,
                                     onSelect: controller.select,
                                   ),
                       ),
@@ -402,6 +285,38 @@ class PrufaniGameScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            if (paused) ...[
+              const Positioned.fill(child: ModalBarrier(
+                dismissible: false, color: Color(0x99502F68))),
+              Positioned.fill(child: SafeArea(child: Center(child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Semantics(scopesRoute: true, namesRoute: true, label: 'Попытки закончились',
+                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 370),
+                    child: Material(color: PrufaniColors.cream, borderRadius: BorderRadius.circular(28),
+                      elevation: 12, child: Padding(padding: const EdgeInsets.all(22),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(Icons.disabled_by_default_outlined), SizedBox(width: 6),
+                            Icon(Icons.disabled_by_default_outlined), SizedBox(width: 6),
+                            Icon(Icons.disabled_by_default_outlined),
+                          ]),
+                          const SizedBox(height: 12),
+                          const Text('Попытки закончились', textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 6),
+                          Text('Открыто клеток: ${state.attempt.layout.where((c) => c.isFilled).length}'
+                              ' из ${state.attempt.layout.where((c) => c.isLetter).length}.'),
+                          Text('Жизни: ${state.wallet?.lives ?? '—'}'),
+                          if (warning != null) Text(warning, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          _RoundPauseActions(busy: !state.canLeave,
+                            onContinue: controller.continueWithLife,
+                            onExit: () => _goHome(context, ref, controller, state)),
+                        ]),
+                      )),
+                  )),
+              )))),
+            ],
           ]),
         ),
       ),
@@ -696,11 +611,17 @@ class _GameStatusBanner extends StatelessWidget {
 }
 
 class _SolvedPanel extends StatelessWidget {
-  const _SolvedPanel({required this.state});
+  const _SolvedPanel({required this.state, required this.onAnswer});
   final GamePlayState state;
+  final ValueChanged<String> onAnswer;
   @override
   Widget build(BuildContext context) {
     final reveal = state.attempt.reveal;
+    final quote = state.attempt.layout
+        .map((cell) => cell.given ?? cell.letter ?? cell.separator ?? '')
+        .join();
+    final usedHint = state.attempt.layout.any((cell) => cell.hinted);
+    final stars = usedHint ? 1 : state.attempt.mistakes == 0 ? 3 : 2;
     final start = state.attempt.startedAt;
     final end = state.attempt.completedAt;
     final duration =
@@ -724,6 +645,11 @@ class _SolvedPanel extends StatelessWidget {
                 fontSize: 23,
                 fontWeight: FontWeight.w900,
                 color: PrufaniColors.primaryDark)),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < 3; i++)
+            Icon(i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                color: PrufaniColors.primaryDark),
+        ]),
         const SizedBox(height: 12),
         if (reveal != null) ...[
           Text('«${reveal.quote}»',
@@ -733,17 +659,33 @@ class _SolvedPanel extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: PrufaniColors.ink)),
           const SizedBox(height: 8),
+          if (reveal.bonusResult == 'correct')
+            Text(reveal.bonusCoins > 0
+                ? 'Верно! +${reveal.bonusCoins} монет за блиц'
+                : 'Автор угадан!'),
+          if (reveal.bonusResult == 'incorrect') const Text('Автор не угадан'),
           Text(reveal.creator ?? 'Автор не указан',
               style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: PrufaniColors.primaryDark)),
         ] else ...[
-          const Text(
-              'Цитата разгадана! Нажми «Завершить уровень», '
-              'чтобы узнать автора. Дополнительный вопрос пока пропускаем.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: PrufaniColors.ink)),
+          Text('«$quote»', textAlign: TextAlign.center),
+          const SizedBox(height: 10),
+          if (state.attempt.bonusOptions.length == 4) ...[
+            const Text('Кто это сказал?',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            for (final option in state.attempt.bonusOptions)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  onPressed: state.busy ? null : () => onAnswer(option.id),
+                  child: Text(option.name),
+                ),
+              ),
+          ] else
+            const Text('Блиц для этой цитаты недоступен.'),
         ],
         const SizedBox(height: 13),
         Wrap(
@@ -786,6 +728,40 @@ class _StatChip extends StatelessWidget {
       ]));
 }
 
+class _RoundPauseActions extends StatelessWidget {
+  const _RoundPauseActions({
+    required this.busy,
+    required this.onContinue,
+    required this.onExit,
+  });
+
+  final bool busy;
+  final VoidCallback onContinue;
+  final VoidCallback onExit;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton.icon(
+            onPressed: busy ? null : onContinue,
+            icon: const Icon(Icons.favorite_rounded),
+            label: const Text('Продолжить за 1 жизнь · +3 попытки'),
+          ),
+          OutlinedButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.ondemand_video_rounded),
+            label: const Text('Реклама · +3 попытки (скоро)'),
+          ),
+          TextButton(
+            onPressed: busy ? null : onExit,
+            child: const Text('Выйти из уровня'),
+          ),
+        ],
+      );
+}
+
 class _RoundEndedPanel extends StatelessWidget {
   const _RoundEndedPanel({required this.state});
   final GamePlayState state;
@@ -809,8 +785,7 @@ class _RoundEndedPanel extends StatelessWidget {
         const SizedBox(height: 8),
         const Text(
             'Три ошибки — потеряна одна жизнь. '
-            'Начни заново с чистого поля. Сохранение для особых режимов '
-            'появится позже.',
+            'Начни заново с чистого поля. Цифры останутся прежними.',
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 13, height: 1.35, color: PrufaniColors.ink)),

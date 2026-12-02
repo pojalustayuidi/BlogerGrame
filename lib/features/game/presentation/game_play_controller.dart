@@ -1,10 +1,11 @@
-import 'dart:math';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/backend_providers.dart';
 import '../../../core/network/backend_exception.dart';
+import '../../../core/network/request_id.dart';
+import '../../../providers/settings_provider.dart';
 import '../../economy/domain/economy_models.dart';
 import '../../economy/domain/economy_repository.dart';
 import '../domain/game_models.dart';
@@ -12,6 +13,8 @@ import '../domain/game_repository.dart';
 import 'game_pending_store.dart';
 import 'game_ui_logic.dart';
 import 'game_feedback.dart';
+
+export '../../../core/network/request_id.dart';
 
 const Object _unchanged = Object();
 
@@ -22,6 +25,7 @@ class GamePlayState {
   final PendingLetterRequest? pending;
   final bool busy;
   final bool initializing;
+  final bool needsRefresh;
   final bool wrongFlash;
   final int? feedbackPosition;
   final String? feedbackLetter;
@@ -36,6 +40,7 @@ class GamePlayState {
     this.pending,
     this.busy = false,
     this.initializing = true,
+    this.needsRefresh = false,
     this.wrongFlash = false,
     this.feedbackPosition,
     this.feedbackLetter,
@@ -47,13 +52,16 @@ class GamePlayState {
   bool get canType =>
       !busy &&
       !initializing &&
-      (wallet != null && wallet!.lives > 0) &&
+      !needsRefresh &&
+      (attempt.paidRound || (wallet?.lives ?? 0) > 0) &&
+      !roundPaused &&
       pending == null &&
       attempt.status == 'in_progress' &&
       selectedCell(attempt, selectedPosition) != null &&
       canEditCell(selectedCell(attempt, selectedPosition)!);
 
   bool get isSolved => attempt.status == 'solved';
+  bool get roundPaused => attempt.status == 'in_progress' && attempt.triesRemaining == 0;
   bool get roundEnded => attempt.status == 'abandoned';
   bool get canLeave => !busy && !initializing && pending == null;
 
@@ -64,6 +72,7 @@ class GamePlayState {
     Object? pending = _unchanged,
     bool? busy,
     bool? initializing,
+    bool? needsRefresh,
     bool? wrongFlash,
     Object? feedbackPosition = _unchanged,
     Object? feedbackLetter = _unchanged,
@@ -83,6 +92,7 @@ class GamePlayState {
             : pending as PendingLetterRequest?,
         busy: busy ?? this.busy,
         initializing: initializing ?? this.initializing,
+        needsRefresh: needsRefresh ?? this.needsRefresh,
         wrongFlash: wrongFlash ?? this.wrongFlash,
         feedbackPosition: identical(feedbackPosition, _unchanged)
             ? this.feedbackPosition
@@ -157,13 +167,51 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       final result = await (game as ForfeitableGameRepository)
           .abandonAttempt(state.attempt.id);
       if (!mounted) return false;
-      state = state.copyWith(wallet: result.wallet, busy: false);
+      state = state.copyWith(wallet: result.wallet, busy: false, isError: false,
+          message: result.charged ? '−1 жизнь за выход. Осталось: ${result.wallet.lives}.' : null);
       return result.abandoned;
     } catch (error) {
       if (mounted)
         state = state.copyWith(
-            busy: false, message: 'Не удалось выйти: $error', isError: true);
+            busy: false,
+            message: error is BackendException && error.code == 'NOT_IMPLEMENTED_YET'
+                ? 'Запущена старая версия сервера. Обнови бэкенд для выхода из раунда.'
+                : 'Не удалось подтвердить выход. Проверь соединение и повтори.',
+            isError: true);
       return false;
+    }
+  }
+
+  Future<void> continueWithLife() async {
+    final game = _game;
+    if (!mounted || !state.canLeave || !state.roundPaused ||
+        game is! ContinuableGameRepository) return;
+    state = state.copyWith(busy: true, message: null, isError: false);
+    try {
+      final result = await (game as ContinuableGameRepository)
+          .continueAttempt(state.attempt.id, state.attempt.mistakes);
+      if (!mounted) return;
+      state = state.copyWith(
+        attempt: result.attempt,
+        message: '−1 жизнь за продолжение. Осталось: ${result.wallet.lives}. Ещё 3 попытки.',
+        wallet: result.wallet,
+        busy: false,
+        selectedPosition: firstEditablePosition(result.attempt),
+      );
+    } on BackendException catch (error) {
+      if (!mounted) return;
+      state = state.copyWith(
+        busy: false,
+        message: error.code == 'NO_LIVES'
+            ? 'Жизни закончились. Дождись восстановления или выйди.'
+            : 'Не удалось продолжить. Повтори попытку.',
+        isError: true,
+      );
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(busy: false, isError: true,
+            message: 'Не удалось продолжить. Повтори попытку.');
+      }
     }
   }
 
@@ -195,29 +243,33 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
     }
   }
 
-  /// Current MVP skips the optional author quiz and displays server reveal.
-  Future<void> finishWithoutBonus() async {
+  Future<void> finishWithoutBonus() => answerAuthor(null);
+
+  Future<void> answerAuthor(String? creatorId) async {
     if (!mounted ||
         !state.canLeave ||
         !state.isSolved ||
         state.attempt.reveal != null) return;
-    state = state.copyWith(busy: true, message: null);
+    state = state.copyWith(busy: true, message: null, isError: false);
     try {
-      if (!state.attempt.bonusAnswered) {
-        try {
-          await _game.answerBonus(
-              attemptId: state.attempt.id, guessedCreatorId: null);
-        } on BackendException catch (error) {
-          if (error.code != 'BONUS_ALREADY_ANSWERED') rethrow;
+      try {
+        final result = await _game.answerBonus(
+            attemptId: state.attempt.id, guessedCreatorId: creatorId);
+        if (mounted && result.wallet != null) {
+          state = state.copyWith(wallet: result.wallet);
         }
+      } on BackendException catch (error) {
+        if (error.code != 'BONUS_ALREADY_ANSWERED') rethrow;
       }
       final fresh = await _game.getAttempt(state.attempt.id);
+      if (!mounted) return;
+      await _reloadWallet();
       if (mounted) state = state.copyWith(busy: false, attempt: fresh);
-    } catch (error) {
+    } catch (_) {
       if (mounted)
         state = state.copyWith(
             busy: false,
-            message: 'Не удалось завершить: $error',
+            message: 'Не удалось проверить ответ. Попробуй ещё раз.',
             isError: true);
     }
   }
@@ -241,7 +293,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
   }
 
   void select(int position) {
-    if (!mounted || state.busy || state.pending != null) return;
+    if (!mounted || state.busy || state.pending != null || state.roundPaused) return;
     final cell = selectedCell(state.attempt, position);
     if (cell == null || !canEditCell(cell)) return;
     unawaited(_feedback.selectedCell());
@@ -278,18 +330,19 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
         pending: processed ? null : pending,
         busy: false,
         initializing: false,
+        needsRefresh: false,
+        feedbackPosition: null,
+        feedbackLetter: null,
       );
       await _reloadWallet();
-      // This MVP has no author quiz, so finish the optional step automatically.
-      if (mounted && state.isSolved && state.attempt.reveal == null) {
-        await finishWithoutBonus();
-      }
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       state = state.copyWith(
         busy: false,
         initializing: false,
-        message: 'Не удалось синхронизировать игру: $error',
+        needsRefresh: true,
+        message:
+            'Не удалось обновить поле. Проверь подключение и попробуй ещё раз.',
         isError: true,
       );
     }
@@ -356,7 +409,11 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
   Future<void> _sendPending(PendingLetterRequest command) async {
     if (!mounted || state.busy) return;
     state = state.copyWith(
-        busy: true, message: null, isError: false, wrongFlash: false);
+      busy: true,
+      message: null,
+      isError: false,
+      wrongFlash: false,
+    );
     LetterResult result;
     try {
       result = await _game.submitLetter(
@@ -372,9 +429,10 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       final rejected = error is BackendException &&
           const {
             'NO_LIVES',
+            'ROUND_PAUSED',
             'CELL_LOCKED',
             'CELL_ALREADY_CORRECT',
-            'ATTEMPT_NOT_ACTIVE'
+            'ATTEMPT_NOT_ACTIVE',
           }.contains(error.code);
       if (rejected) {
         try {
@@ -382,10 +440,11 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
         } catch (_) {}
         if (!mounted) return;
         state = state.copyWith(
-            pending: null,
-            busy: false,
-            feedbackPosition: null,
-            feedbackLetter: null);
+          pending: null,
+          busy: false,
+          feedbackPosition: null,
+          feedbackLetter: null,
+        );
         await refresh();
         if (mounted)
           state = state.copyWith(
@@ -397,8 +456,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       } else {
         state = state.copyWith(
           busy: false,
-          message: 'Ответ сервера неизвестен. Повтори тот же запрос, чтобы '
-              'не потерять лишнюю попытку: $error',
+          message: 'Сервер не ответил. Повтори ввод этой буквы.',
           isError: true,
         );
       }
@@ -426,39 +484,75 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       // Keep the visual letter until a fresh server board replaces it.
       feedbackPosition: command.position,
       feedbackLetter: command.letter,
-      message: result.correct
-          ? null
-          : result.lostLife
-              ? 'Третья ошибка — потеряна одна жизнь.'
-              : 'Неверная буква. Осталось попыток: ${result.triesRemaining}.',
       wrongFlash: !result.correct,
-      isError: !result.correct,
+      message: result.lostLife
+          ? '−1 жизнь за ошибки.${result.wallet == null ? '' : ' Осталось: ${result.wallet!.lives}.'}'
+          : null,
     );
+    if (!result.correct) _scheduleFeedbackClear();
 
     try {
-      final fresh = await _game.getAttempt(command.attemptId);
+      final previous = state.attempt;
+      final confirmedCell = result.cell;
+      final PuzzleAttempt fresh;
+      if (result.solved ||
+          result.lostLife ||
+          result.triesRemaining == 0 ||
+          result.replayed ||
+          (result.correct && confirmedCell?.position != command.position)) {
+        fresh = await _game.getAttempt(command.attemptId);
+      } else {
+        fresh = PuzzleAttempt(
+          id: previous.id,
+          levelId: previous.levelId,
+          category: previous.category,
+          status: previous.status,
+          levelNumber: previous.levelNumber,
+          mistakes: result.mistakes,
+          triesRemaining: result.triesRemaining,
+          triesPerLife: previous.triesPerLife,
+          paidRound: previous.paidRound,
+          layout: confirmedCell == null
+              ? previous.layout
+              : List.unmodifiable([
+                  for (final cell in previous.layout)
+                    cell.position == confirmedCell.position
+                        ? confirmedCell
+                        : cell,
+                ]),
+          notes: previous.notes,
+          bonusOptions: previous.bonusOptions,
+          bonusAnswered: previous.bonusAnswered,
+          reveal: previous.reveal,
+          startedAt: previous.startedAt,
+          completedAt: previous.completedAt,
+        );
+      }
+      if (!mounted) return;
+      if (result.replayed || (!result.correct && result.wallet == null)) {
+        await _reloadWallet();
+      }
       if (!mounted) return;
       state = state.copyWith(
         attempt: fresh,
-        feedbackPosition: result.correct ? null : command.position,
-        feedbackLetter: result.correct ? null : command.letter,
+        feedbackPosition: result.correct ? null : state.feedbackPosition,
+        feedbackLetter: result.correct ? null : state.feedbackLetter,
         selectedPosition: result.correct
             ? nextEditablePosition(fresh, command.position)
             : command.position,
         busy: false,
       );
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       state = state.copyWith(
         busy: false,
-        message: 'Ответ принят сервером. Обнови поле: $error',
+        needsRefresh: true,
+        feedbackPosition: null,
+        feedbackLetter: null,
+        wrongFlash: false,
+        message: 'Буква проверена. Обнови поле, чтобы продолжить.',
         isError: true,
       );
-    }
-    if (!result.correct) _scheduleFeedbackClear();
-    await _reloadWallet();
-    if (mounted && state.isSolved && state.attempt.reveal == null) {
-      await finishWithoutBonus();
     }
   }
 
@@ -478,6 +572,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       state = state.copyWith(
         attempt: fresh,
         wallet: result.wallet ?? state.wallet,
+        earnedCoins: result.rewardCoins,
         selectedPosition: nextEditablePosition(fresh, position),
         busy: false,
         wrongFlash: false,
@@ -485,13 +580,14 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       );
       await _reloadWallet();
       return true;
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return false;
       state = state.copyWith(
-          busy: false,
-          message:
-              'Не удалось подтвердить подсказку. Обнови поле перед новым действием: $error',
-          isError: true);
+        busy: false,
+        needsRefresh: true,
+        message: 'Обнови поле, чтобы проверить, применилась ли подсказка.',
+        isError: true,
+      );
       return false;
     }
   }
@@ -526,17 +622,6 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
   }
 }
 
-/// UUIDv4 without adding a new dependency.
-String generateRequestId() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-}
-
 final prufaniGameProvider = StateNotifierProvider.autoDispose
     .family<PrufaniGameController, GamePlayState, PuzzleAttempt>(
         (ref, attempt) {
@@ -545,6 +630,11 @@ final prufaniGameProvider = StateNotifierProvider.autoDispose
     gameRepository: ref.read(gameRepositoryProvider),
     economyRepository: ref.read(economyRepositoryProvider),
     pendingStore: PendingLetterStore(),
+    feedback: PrufaniGameFeedback(
+      soundEnabled: () => ref.read(settingsProvider).valueOrNull?.soundEnabled ?? true,
+      vibrationEnabled: () =>
+          ref.read(settingsProvider).valueOrNull?.vibrationEnabled ?? true,
+    ),
   );
   Future<void>.microtask(controller.initialize);
   return controller;

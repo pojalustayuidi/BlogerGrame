@@ -29,7 +29,9 @@ BonusReveal revealFromJson(Map<String, dynamic> j) => BonusReveal(
     creator: j['creator'] as String?,
     sourceUrl: j['sourceUrl'] as String?,
     sourceVerified: j['sourceVerified'] == true,
-    mediaRights: j['mediaRights'] as String? ?? 'unknown');
+    mediaRights: j['mediaRights'] as String? ?? 'unknown',
+    bonusResult: j['bonusResult'] as String?,
+    bonusCoins: (j['bonusCoins'] as num?)?.toInt() ?? 0);
 PuzzleAttempt attemptFromJson(Map<String, dynamic> j) => PuzzleAttempt(
     id: j['id'] as String,
     levelId: j['levelId'] as String,
@@ -39,6 +41,7 @@ PuzzleAttempt attemptFromJson(Map<String, dynamic> j) => PuzzleAttempt(
     mistakes: (j['mistakes'] as num).toInt(),
     triesRemaining: (j['triesRemaining'] as num).toInt(),
     triesPerLife: (j['triesPerLife'] as num).toInt(),
+    paidRound: j['paidRound'] == true,
     layout: (j['layout'] as List<dynamic>)
         .map((v) => cellFromJson(_map(v)))
         .toList(growable: false),

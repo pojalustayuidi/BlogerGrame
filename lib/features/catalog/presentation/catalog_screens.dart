@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/backend_providers.dart';
+import '../../../core/network/backend_exception.dart';
 import '../../../core/theme/prufani_theme.dart';
 import '../../economy/domain/economy_models.dart';
 import '../../game/domain/game_models.dart';
@@ -69,7 +70,7 @@ class PrufaniCategoriesPage extends ConsumerWidget {
         await openPrufaniAchievementsPage(context);
         return;
       case HomeTab.shop:
-        await showPrufaniShop(context, ref);
+        await showPrufaniShop(context);
         return;
       case HomeTab.profile:
         await showPrufaniProfile(context, ref);
@@ -97,7 +98,7 @@ class PrufaniCategoriesPage extends ConsumerWidget {
             _CatalogTopBar(
               wallet: wallet,
               onBack: () => Navigator.of(context).pop(),
-              onCoins: () => showPrufaniShop(context, ref),
+              onCoins: () => showPrufaniShop(context),
               onLives:
                   wallet == null ? null : () => showPrufaniLives(context, wallet),
             ),
@@ -190,20 +191,41 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
 
   Future<void> _openLevel(
       LevelSummary level, PuzzleAttempt? knownAttempt) async {
-    if (_opening || level.completed) return;
+    if (_opening) return;
     final available =
         ref.read(catalogLevelsProvider(widget.categorySlug)).valueOrNull;
     if (available == null ||
-        !mayStartLevel(level: level, levels: available, lives: 1)) {
+        (!level.completed &&
+            !mayStartLevel(level: level, levels: available, lives: 1))) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Сначала пройди предыдущий уровень.')));
       return;
+    }
+    final resuming = knownAttempt?.levelId == level.id &&
+        knownAttempt?.status == 'in_progress';
+    if (level.completed && !resuming) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Перепройти уровень?'),
+          content: Text(level.stars >= 3
+              ? 'Новый раунд стоит 1 жизнь. Все звёзды уже получены.'
+              : 'Новый раунд стоит 1 жизнь. За каждую новую звезду — 5 монет.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false),
+                child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(context, true),
+                child: const Text('Перепройти')),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || _opening) return;
     }
     setState(() => _opening = true);
     try {
       final currentWallet = await ref.read(economyRepositoryProvider).wallet();
       if (!mounted) return;
-      if (currentWallet.lives <= 0) {
+      if (currentWallet.lives <= 0 && !level.completed && !resuming) {
         ref.invalidate(homeOverviewProvider);
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Нет жизней. Дождись восстановления.')));
@@ -231,7 +253,9 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Не получилось открыть уровень. Попробуй ещё раз.'),
+        content: Text(error is BackendException && error.code == 'NO_LIVES'
+            ? 'Для нового раунда нужна одна жизнь.'
+            : 'Не получилось открыть уровень. Попробуй ещё раз.'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: 'Детали',
@@ -296,7 +320,7 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
       }
       return const _LevelBottomAction('Проверяем жизни…');
     }
-    if (wallet.lives <= 0) {
+    if (wallet.lives <= 0 && activeAttempt == null) {
       return _LevelBottomAction(
         'Нет жизней',
         detail: _lifeRecoveryLabel(wallet.nextLifeAt),
@@ -356,7 +380,7 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
             _CatalogTopBar(
               wallet: wallet,
               onBack: () => Navigator.of(context).pop(),
-              onCoins: () => showPrufaniShop(context, ref),
+              onCoins: () => showPrufaniShop(context),
               onLives:
                   wallet == null ? null : () => showPrufaniLives(context, wallet),
             ),
@@ -627,8 +651,8 @@ class _LevelBoard extends StatelessWidget {
         _ when level.completed => PrufaniLevelTileStatus.completed,
         _ when level.id != recommendedId => PrufaniLevelTileStatus.locked,
         _ when lives == null => PrufaniLevelTileStatus.unavailable,
-        _ when lives! <= 0 => PrufaniLevelTileStatus.noLives,
         _ when resuming => PrufaniLevelTileStatus.resume,
+        _ when lives! <= 0 => PrufaniLevelTileStatus.noLives,
         _ => PrufaniLevelTileStatus.ready,
       };
 
@@ -655,8 +679,9 @@ class _LevelBoard extends StatelessWidget {
                     level: level,
                     status: _status(level),
                     onTap: !opening &&
-                            level.id == recommendedId &&
-                            (lives ?? 0) > 0
+                            (level.completed ||
+                              (level.id == recommendedId &&
+                                  (resuming || (lives ?? 0) > 0)))
                         ? () => onLevel(level)
                         : null,
                   ),
@@ -723,7 +748,7 @@ class _LevelBottomAction extends StatelessWidget {
       );
 }
 
-/// The backend has no achievements API. Show an honest preview, not fake data.
+/// Milestones are derived from levels the server has marked complete.
 class PrufaniAchievementsPage extends ConsumerWidget {
   const PrufaniAchievementsPage({super.key});
 
@@ -739,7 +764,7 @@ class PrufaniAchievementsPage extends ConsumerWidget {
               case HomeTab.achievements:
                 break;
               case HomeTab.shop:
-                await showPrufaniShop(context, ref);
+                await showPrufaniShop(context);
                 break;
               case HomeTab.profile:
                 await showPrufaniProfile(context, ref);
@@ -751,29 +776,130 @@ class PrufaniAchievementsPage extends ConsumerWidget {
           _CatalogTopBar(
             wallet: ref.watch(homeOverviewProvider).asData?.value.wallet,
             onBack: () => Navigator.of(context).pop(),
-            onCoins: () => showPrufaniShop(context, ref),
+            onCoins: () => showPrufaniShop(context),
           ),
-          const SizedBox(height: 36),
-          Image.asset('assets/prufani/icons/features/trophy.png',
-              height: 145, width: 145),
-          const SizedBox(height: 20),
-          const Text('Ачивки',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w900,
-                  color: PrufaniColors.primaryDark)),
-          const SizedBox(height: 8),
-          const Text(
-              'Награды и достижения появятся здесь после '
-              'добавления соответствующей механики.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 14, height: 1.45, color: PrufaniColors.muted)),
-          const SizedBox(height: 14),
-          const Center(child: Chip(label: Text('Скоро'))),
+          const SizedBox(height: 18),
+          ref.watch(catalogCategoriesProvider).when(
+            loading: () => const _CatalogLoading(),
+            error: (_, __) => Column(children: [
+              const Text('Не удалось загрузить прогресс.'),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: () => ref.invalidate(catalogCategoriesProvider),
+                child: const Text('Повторить'),
+              ),
+            ]),
+            data: (packs) => _AchievementList(packs: packs),
+          ),
         ]),
       );
+}
+
+class _AchievementList extends StatelessWidget {
+  const _AchievementList({required this.packs});
+
+  final List<PrufaniCategoryProgress> packs;
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = packs.fold<int>(0, (sum, pack) => sum + pack.completed);
+    final available = packs.where((pack) => !pack.isEmpty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          color: PrufaniColors.lavender,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Image.asset('assets/prufani/icons/features/trophy.png',
+                  width: 62, height: 62),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Достижения', style: _catalogTitleStyle),
+                    const SizedBox(height: 4),
+                    Text('Пройдено уровней: $completed'),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (available.isEmpty)
+          const Text('Достижения откроются, когда появятся уровни.')
+        else ...[
+          _AchievementCard(
+            title: 'Первая цитата',
+            completed: completed,
+            target: 1,
+          ),
+          _AchievementCard(
+            title: 'Пять разгадок',
+            completed: completed,
+            target: 5,
+          ),
+          for (final pack in available)
+            _AchievementCard(
+              title: pack.category.title,
+              completed: pack.completed,
+              target: pack.total,
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AchievementCard extends StatelessWidget {
+  const _AchievementCard({
+    required this.title,
+    required this.completed,
+    required this.target,
+  });
+
+  final String title;
+  final int completed;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    final unlocked = completed >= target;
+    final progress = unlocked ? target : completed;
+    return Card(
+      color: unlocked ? const Color(0xFFE5F6EA) : Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Icon(
+            unlocked ? Icons.check_circle_rounded : Icons.lock_outline_rounded,
+            color: unlocked ? const Color(0xFF26744D) : PrufaniColors.primary,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: progress / target,
+                  borderRadius: BorderRadius.circular(4),
+                  semanticsLabel: title,
+                  semanticsValue: '$progress из $target',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(unlocked ? 'Открыто' : '$progress/$target'),
+        ]),
+      ),
+    );
+  }
 }
 
 String _categoryTitle(String slug) {

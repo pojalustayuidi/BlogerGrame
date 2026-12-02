@@ -56,12 +56,18 @@ class _FakeEconomy implements EconomyRepository {
 class _FakeGame implements GameRepository {
   PuzzleAttempt current = _attempt();
   int requests = 0;
+  int attemptReads = 0;
   final ids = <String>[];
   bool firstTimeout = false;
+  bool failAttemptRead = false;
   bool wrong = false;
 
   @override
-  Future<PuzzleAttempt> getAttempt(String attemptId) async => current;
+  Future<PuzzleAttempt> getAttempt(String attemptId) async {
+    attemptReads++;
+    if (failAttemptRead) throw StateError('timeout');
+    return current;
+  }
   @override
   Future<PuzzleAttempt> startOrResume(String levelId) async => current;
 
@@ -144,6 +150,26 @@ void main() {
         controller.snapshot.attempt.layout[1].number);
   });
 
+  test('ordinary letter advances immediately from the server response', () async {
+    final repo = _FakeGame();
+    final controller = PrufaniGameController(
+      initialAttempt: repo.current,
+      gameRepository: repo,
+      economyRepository: _FakeEconomy(),
+      pendingStore: _MemoryStore(),
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    final initialReads = repo.attemptReads;
+
+    await controller.input('А');
+
+    expect(repo.attemptReads, initialReads);
+    expect(controller.snapshot.attempt.layout[0].letter, 'А');
+    expect(controller.snapshot.selectedPosition, 1);
+    expect(controller.snapshot.canType, isTrue);
+  });
+
   test('wrong letter stays empty and server mistake count is used', () async {
     final repo = _FakeGame()..wrong = true;
     final controller = PrufaniGameController(initialAttempt: repo.current,
@@ -176,6 +202,32 @@ void main() {
     expect(repo.ids[0], repo.ids[1]);
     expect(store.saved, isNull);
     expect(controller.snapshot.pending, isNull);
+  });
+
+  test('failed sync after a replay blocks input until refresh succeeds', () async {
+    final repo = _FakeGame()..firstTimeout = true;
+    final controller = PrufaniGameController(
+      initialAttempt: repo.current,
+      gameRepository: repo,
+      economyRepository: _FakeEconomy(),
+      pendingStore: _MemoryStore(),
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    await controller.input('А');
+
+    repo.failAttemptRead = true;
+    await controller.retry();
+    expect(controller.snapshot.pending, isNull);
+    expect(controller.snapshot.canType, isFalse);
+    await controller.input('Б');
+    expect(repo.requests, 2);
+
+    repo.failAttemptRead = false;
+    await controller.retry();
+    expect(controller.snapshot.attempt.layout[0].letter, 'А');
+    expect(controller.snapshot.selectedPosition, 1);
+    expect(controller.snapshot.canType, isTrue);
   });
 
   test('hint reveals only selected physical cell', () async {

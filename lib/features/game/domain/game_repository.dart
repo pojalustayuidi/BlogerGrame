@@ -1,3 +1,4 @@
+import '../../economy/domain/economy_models.dart';
 import 'game_models.dart';
 
 abstract class GameRepository {
@@ -22,4 +23,10 @@ abstract class GameRepository {
 /// Separate capability: avoids changing older GameRepository mocks using implements.
 abstract class ForfeitableGameRepository {
   Future<ForfeitResult> abandonAttempt(String attemptId);
+}
+
+
+abstract class ContinuableGameRepository {
+  Future<({PuzzleAttempt attempt, GameWallet wallet})> continueAttempt(
+      String attemptId, int mistakes);
 }

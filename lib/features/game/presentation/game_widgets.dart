@@ -597,11 +597,13 @@ class PrufaniKeyboard extends StatelessWidget {
     required this.onKey,
     required this.enabled,
     this.attempt,
+    this.compact = false,
   });
 
   final ValueChanged<String> onKey;
   final bool enabled;
   final PuzzleAttempt? attempt;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -609,7 +611,7 @@ class PrufaniKeyboard extends StatelessWidget {
         ? const <String, PrufaniKeyProgress>{}
         : keyboardProgress(attempt!);
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 9, 6, 8),
+      padding: EdgeInsets.fromLTRB(6, compact ? 6 : 9, 6, compact ? 6 : 8),
       decoration: BoxDecoration(
         color: const Color(0xFFF0E0FF),
         borderRadius: BorderRadius.circular(21),
@@ -629,6 +631,7 @@ class PrufaniKeyboard extends StatelessWidget {
                   child: _LetterKey(
                 letter: russianKeyboardRows[rowIndex][i],
                 enabled: enabled,
+                height: compact ? 36 : 44,
                 progress: states[russianKeyboardRows[rowIndex][i]] ??
                     PrufaniKeyProgress.unknown,
                 onTap: () => onKey(russianKeyboardRows[rowIndex][i]),
@@ -638,12 +641,12 @@ class PrufaniKeyboard extends StatelessWidget {
             ],
           ]),
           if (rowIndex != russianKeyboardRows.length - 1)
-            const SizedBox(height: 6),
+            SizedBox(height: compact ? 4 : 6),
         ],
         const SizedBox(height: 7),
-        const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 4, children: [
           _KeyLegend(color: Color(0xFFFFE3A0), label: 'Есть ещё клетки'),
-          SizedBox(width: 12),
+
           _KeyLegend(color: Color(0xFFD6F4E5), label: 'Все заполнены'),
         ]),
       ]),
@@ -682,11 +685,13 @@ class _LetterKey extends StatefulWidget {
   const _LetterKey({
     required this.letter,
     required this.enabled,
+    required this.height,
     required this.progress,
     required this.onTap,
   });
   final String letter;
   final bool enabled;
+  final double height;
   final PrufaniKeyProgress progress;
   final VoidCallback onTap;
 
@@ -735,7 +740,7 @@ class _LetterKeyState extends State<_LetterKey> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              height: 44,
+              height: widget.height,
               decoration: BoxDecoration(
                 color: background,
                 borderRadius: BorderRadius.circular(9),
@@ -756,9 +761,7 @@ class _LetterKeyState extends State<_LetterKey> {
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
-                          color: widget.enabled
-                              ? foreground
-                              : foreground.withValues(alpha: .6))),
+                          color: foreground)),
                 )),
                 if (complete)
                   const Positioned(
@@ -776,112 +779,73 @@ class _LetterKeyState extends State<_LetterKey> {
 }
 
 class PrufaniGameToolbar extends StatelessWidget {
-  const PrufaniGameToolbar(
-      {super.key,
-      required this.onHint,
-      required this.onNotes,
-      required this.wallet,
-      required this.enabled,
-      required this.attempt});
-  final VoidCallback? onHint;
-  final VoidCallback? onNotes;
+  const PrufaniGameToolbar({
+    super.key,
+    required this.onHint,
+    required this.wallet,
+    required this.enabled,
+    required this.attempt,
+  });
+
+  final VoidCallback onHint;
   final GameWallet? wallet;
   final bool enabled;
   final PuzzleAttempt attempt;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        Row(children: [
-          Expanded(
-              child: _ToolChip(
-            icon: PrufaniAssets.bulb,
-            title: 'Подсказка',
-            subtitle: wallet == null ? '—' : '${wallet!.hints} шт.',
-            onTap: enabled ? onHint : null,
-            background: const Color(0xFFFFEFCB),
-          )),
-          const SizedBox(width: 9),
-          Expanded(
-              child: _ToolChip(
-            icon: 'assets/prufani/icons/features/notebook.png',
-            title: 'Блокнот',
-            subtitle: 'Догадки',
-            onTap: enabled ? onNotes : null,
-            background: const Color(0xFFECE0FF),
-          )),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          const Icon(Icons.cancel_outlined,
-              color: PrufaniColors.pink, size: 17),
-          const SizedBox(width: 5),
-          Expanded(
-              child: Text(
-                  'Ошибки: ${attempt.mistakes} · '
-                  'до потери жизни: ${attempt.triesRemaining}/${attempt.triesPerLife}',
-                  maxLines: 2,
-                  style: const TextStyle(
-                      color: PrufaniColors.primaryDark,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11.5))),
-        ]),
-      ]);
-}
+  Widget build(BuildContext context) {
+    final letters = attempt.layout.where((cell) => cell.isLetter);
+    final total = letters.length;
+    final filled = letters.where((cell) => cell.isFilled).length;
+    final hints = wallet?.hints;
+    final label = hints == null ? 'Подсказка' : 'Подсказка · $hints';
 
-class _ToolChip extends StatelessWidget {
-  const _ToolChip(
-      {required this.icon,
-      required this.title,
-      required this.subtitle,
-      required this.onTap,
-      required this.background});
-  final String icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: background,
-        borderRadius: BorderRadius.circular(17),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(17),
-          child: Container(
-            height: 53,
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(color: Colors.white, width: 1.3),
+    return Row(children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Клетки: $filled из $total',
+              style: const TextStyle(
+                color: PrufaniColors.primaryDark,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-            child: Row(children: [
-              Image.asset(icon, width: 32, height: 34, fit: BoxFit.contain),
-              const SizedBox(width: 5),
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                    FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(title,
-                            maxLines: 1,
-                            style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w900,
-                                color: _deep))),
-                    Text(subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: PrufaniColors.primaryDark, fontSize: 10.5)),
-                  ])),
-              const Icon(Icons.chevron_right_rounded,
-                  color: PrufaniColors.primaryDark, size: 19),
-            ]),
+            const SizedBox(height: 5),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: total == 0 ? 0.0 : filled / total),
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 5,
+                borderRadius: BorderRadius.circular(5),
+                color: PrufaniColors.primary,
+                backgroundColor: const Color(0xFFE8D9F7),
+                semanticsLabel: 'Прогресс уровня',
+                semanticsValue: '$filled из $total',
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 12),
+      Flexible(
+        child: FilledButton.tonalIcon(
+          onPressed: enabled ? onHint : null,
+          icon: Image.asset(PrufaniAssets.bulb, width: 22, height: 22),
+          label: Text(label),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            backgroundColor: const Color(0xFFFFEFCB),
+            foregroundColor: PrufaniColors.primaryDark,
           ),
         ),
-      );
+      ),
+    ]);
+  }
 }
