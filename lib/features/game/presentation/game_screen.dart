@@ -207,7 +207,11 @@ class PrufaniGameScreen extends ConsumerWidget {
           ),
           body: Stack(children: [
             Positioned.fill(
-              child: Image.asset(PrufaniAssets.background, fit: BoxFit.cover),
+              child: Image.asset(
+                'assets/prufani/backgrounds/home_sticker_paper.webp',
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+              ),
             ),
             SafeArea(
               bottom: false,
@@ -539,7 +543,7 @@ class _BoardScrollTrack extends StatelessWidget {
             return Stack(fit: StackFit.expand, children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE6D8F7),
+                  color: const Color(0xFFEFE1F7),
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -552,7 +556,7 @@ class _BoardScrollTrack extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFA97CF6), Color(0xFF6432CB)],
+                      colors: [Color(0xFFC49DEB), Color(0xFF8E53C8)],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                     ),

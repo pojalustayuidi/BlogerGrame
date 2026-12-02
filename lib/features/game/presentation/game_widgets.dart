@@ -28,19 +28,16 @@ class PrufaniPlayHeader extends StatelessWidget {
       'tiktokers' => 'Тиктокеры',
       _ => 'Стримеры',
     };
-    final total = attempt.layout.where((c) => c.isLetter).length;
-    final filled = attempt.layout.where((c) => c.isLetter && c.isFilled).length;
-    final fraction = total == 0 ? 0.0 : filled / total;
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 7, 6, 7),
       decoration: BoxDecoration(
-          color: const Color(0xFFF4E8FF),
+          color: const Color(0xFFFAF1FF),
           borderRadius: BorderRadius.circular(21),
           border: Border.all(color: const Color(0xFFE3CEF9))),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Material(
-              color: Colors.white,
+              color: const Color(0xFFFFE6A0),
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                   key: const ValueKey('game-home'),
@@ -84,14 +81,6 @@ class PrufaniPlayHeader extends StatelessWidget {
               semantics: 'Попытки',
               caption: 'ПОПЫТКИ'),
         ]),
-        const SizedBox(height: 6),
-        ClipRRect(
-            borderRadius: BorderRadius.circular(7),
-            child: LinearProgressIndicator(
-                value: fraction.clamp(0.0, 1.0).toDouble(),
-                minHeight: 5,
-                color: PrufaniColors.yellow,
-                backgroundColor: const Color(0xFFDCC7F8))),
       ]),
     );
   }
@@ -277,7 +266,7 @@ class PrufaniCipherBoard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 15),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F0FF),
+        color: const Color(0xFFFFF6E9),
         borderRadius: BorderRadius.circular(25),
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: const [
@@ -295,9 +284,8 @@ class PrufaniCipherBoard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 11,
-                      color: PrufaniColors.primaryDark,
-                      letterSpacing: .55,
+                      fontSize: 13,
+                      color: PrufaniColors.ink,
                       fontWeight: FontWeight.w900))),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 240),
@@ -313,7 +301,7 @@ class PrufaniCipherBoard extends StatelessWidget {
         LayoutBuilder(builder: (context, constraints) {
           final width = constraints.maxWidth;
           final tileWidth = ((width - 30) / 9).clamp(24.0, 37.0).toDouble();
-          final tileHeight = tileWidth * 1.51;
+          final tileHeight = tileWidth * 1.38;
           const betweenCells = 3.0;
           final maxWordCells =
               ((width + betweenCells) / (tileWidth + betweenCells))
@@ -485,7 +473,7 @@ class _CipherTileState extends State<_CipherTile>
     final bg = widget.wrong
         ? const Color(0xFFFFD5DE)
         : widget.selected
-            ? const Color(0xFF8558E0)
+            ? const Color(0xFF682ABC)
             : widget.sameNumber
                 ? const Color(0xFFFFE9AB)
                 : given
@@ -499,10 +487,10 @@ class _CipherTileState extends State<_CipherTile>
     final border = widget.wrong
         ? const Color(0xFFE65B78)
         : widget.selected
-            ? const Color(0xFF5F35C5)
+            ? const Color(0xFF481884)
             : widget.sameNumber
                 ? const Color(0xFFF4B83F)
-                : const Color(0xFFD9C7F2);
+                : const Color(0xFFDECDF0);
     return Semantics(
       button: widget.onTap != null,
       selected: widget.selected,
@@ -532,8 +520,8 @@ class _CipherTileState extends State<_CipherTile>
                         ? const Color(0x4C7649D8)
                         : widget.sameNumber
                             ? const Color(0x36E8A82B)
-                            : const Color(0x268054B5),
-                    blurRadius: widget.selected ? 8 : 5,
+                            : const Color(0x168054B5),
+                    blurRadius: widget.selected ? 7 : 3,
                     offset: const Offset(0, 3)),
               ],
             ),
@@ -613,7 +601,10 @@ class PrufaniKeyboard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(6, compact ? 6 : 9, 6, compact ? 6 : 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0E0FF),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0xFFF8EFFF), Color(0xFFE9D5FA)],
+        ),
         borderRadius: BorderRadius.circular(21),
         border: Border.all(color: Colors.white, width: 1.5),
         boxShadow: const [
@@ -646,7 +637,6 @@ class PrufaniKeyboard extends StatelessWidget {
         const SizedBox(height: 7),
         const Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 4, children: [
           _KeyLegend(color: Color(0xFFFFE3A0), label: 'Есть ещё клетки'),
-
           _KeyLegend(color: Color(0xFFD6F4E5), label: 'Все заполнены'),
         ]),
       ]),
