@@ -75,11 +75,38 @@ class PrufaniPlayHeader extends StatelessWidget {
                   wallet == null ? '—' : '${wallet!.lives}/${wallet!.maxLives}',
               semantics: 'Жизни'),
           const SizedBox(width: 4),
-          _MiniGamePill(
-              image: 'assets/prufani/icons/results/mistakes.png',
-              value: '${attempt.triesRemaining}/${attempt.triesPerLife}',
-              semantics: 'Попытки',
-              caption: 'ПОПЫТКИ'),
+          Semantics(
+            label: 'Попытки: ${attempt.triesRemaining} из ${attempt.triesPerLife}',
+            excludeSemantics: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF9F3),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: Colors.white),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Попытки', style: TextStyle(
+                  color: _deep, fontSize: 10, fontWeight: FontWeight.w800,
+                )),
+                const SizedBox(height: 3),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < attempt.triesPerLife; i++)
+                    Container(
+                      width: 10,
+                      height: 10,
+                      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                      decoration: BoxDecoration(
+                        color: i < attempt.triesRemaining
+                            ? const Color(0xFF9F62E6) : const Color(0xFFEADCF6),
+                        border: Border.all(color: const Color(0xFFB48AD6)),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ]),
+              ]),
+            ),
+          ),
         ]),
       ]),
     );
@@ -280,7 +307,7 @@ class PrufaniCipherBoard extends StatelessWidget {
               color: PrufaniColors.primary, size: 22),
           const SizedBox(width: 4),
           const Expanded(
-              child: Text('РАЗГАДАЙ ЦИТАТУ',
+              child: Text('Разгадай цитату',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -289,12 +316,19 @@ class PrufaniCipherBoard extends StatelessWidget {
                       fontWeight: FontWeight.w900))),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 240),
-            child: Text('Осталось чисел: $remaining',
-                key: ValueKey('remaining-$remaining'),
-                style: const TextStyle(
-                    fontSize: 10,
-                    color: PrufaniColors.primaryDark,
-                    fontWeight: FontWeight.w700)),
+            child: Container(
+              key: ValueKey('remaining-$remaining'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEDDFB),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text('Осталось чисел: $remaining',
+                  style: const TextStyle(
+                      fontSize: 10,
+                      color: PrufaniColors.primaryDark,
+                      fontWeight: FontWeight.w800)),
+            ),
           ),
         ]),
         const SizedBox(height: 12),
@@ -477,11 +511,11 @@ class _CipherTileState extends State<_CipherTile>
             : widget.sameNumber
                 ? const Color(0xFFFFE9AB)
                 : given
-                    ? const Color(0xFFDFF9EE)
+                    ? const Color(0xFFDDF6E9)
                     : cell.hinted
                         ? const Color(0xFFE7DAFF)
                         : filled
-                            ? const Color(0xFFE4FFF1)
+                            ? const Color(0xFFD4F5E5)
                             : Colors.white;
     final fg = widget.selected && !widget.wrong ? Colors.white : _deep;
     final border = widget.wrong
@@ -490,7 +524,7 @@ class _CipherTileState extends State<_CipherTile>
             ? const Color(0xFF481884)
             : widget.sameNumber
                 ? const Color(0xFFF4B83F)
-                : const Color(0xFFDECDF0);
+                : const Color(0xFFE2CFBF);
     return Semantics(
       button: widget.onTap != null,
       selected: widget.selected,
@@ -563,7 +597,7 @@ class _CipherTileState extends State<_CipherTile>
                                 fontSize: 10,
                                 height: 1,
                                 color: widget.selected && !widget.wrong
-                                    ? Colors.white
+                                    ? PrufaniColors.yellow
                                     : PrufaniColors.primaryDark,
                                 fontWeight: FontWeight.w800)),
                   ),
