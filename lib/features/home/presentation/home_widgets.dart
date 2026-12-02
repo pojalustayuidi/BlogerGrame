@@ -368,47 +368,121 @@ class PrufaniProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final n = overview.displayedLevelNumber;
-    final label = n == null ? 'К уровням'
-        : overview.canResume ? 'Продолжить · уровень $n' : 'Играть · уровень $n';
+    final level = overview.displayedLevelNumber;
+    final label = level == null
+        ? 'К уровням'
+        : overview.canResume
+            ? 'Продолжить · уровень $level'
+            : 'Играть · уровень $level';
+    final sticker = switch (overview.category?.slug) {
+      'bloggers' => 'home_bloggers_sticker',
+      'tiktokers' => 'home_tiktokers_sticker',
+      _ => 'home_streamers_sticker',
+    };
+
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.white, borderRadius: BorderRadius.circular(26),
+        color: const Color(0xFFFFF5E3),
+        borderRadius: BorderRadius.circular(28),
         boxShadow: _cardShadow,
       ),
-      child: ClipRRect(borderRadius: BorderRadius.circular(22), child: Stack(children: [
-        Positioned.fill(child: DecoratedBox(decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFF7844C8), Color(0xFFA170ED)]),
-        ))),
-        Positioned(right: -36, top: -35, child: IgnorePointer(child: Opacity(
-          opacity: .32, child: Image.asset('assets/prufani/decor/rays.png', width: 210),
-        ))),
-        Padding(padding: const EdgeInsets.all(16), child: Column(children: [
-          Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(overview.category?.title ?? 'Категории',
-                style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white)),
-              TextButton.icon(onPressed: onChange, icon: const Icon(Icons.swap_horiz_rounded),
-                label: const Text('Сменить'), style: TextButton.styleFrom(foregroundColor: Colors.white)),
-            ])),
-            Transform.rotate(angle: -.10, child: Image.asset(categoryAsset(overview.category?.slug),
-              width: 80, height: 80)),
-          ]),
-          Align(alignment: Alignment.centerLeft, child: TextButton(
-            onPressed: onLevels,
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            child: Text('Пройдено ${overview.completedCount} из ${overview.totalCount}  ›'),
-          )),
-          LinearProgressIndicator(value: overview.completionFraction, minHeight: 5,
-            color: PrufaniColors.yellow, backgroundColor: Colors.white30,
-            borderRadius: BorderRadius.circular(5)),
-          const SizedBox(height: 12),
-          SizedBox(width: double.infinity, child: PrufaniPrimaryButton(
-            label: label, onPressed: onPrimaryAction)),
-        ])),
-      ])),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: Stack(children: [
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF7C39BF), Color(0xFF56219C)],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: -68,
+            top: -20,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: .32,
+                child: Image.asset('assets/prufani/decor/rays.png', width: 270),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        overview.category?.title ?? 'Категории',
+                        style: const TextStyle(
+                          fontSize: 26, fontWeight: FontWeight.w900,
+                          height: 1.1, color: Colors.white,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: onChange,
+                        icon: const Icon(Icons.swap_horiz_rounded, size: 19),
+                        label: const Text('Сменить'),
+                        style: TextButton.styleFrom(foregroundColor: Colors.white),
+                      ),
+                      Material(
+                        color: const Color(0xFFF4E4FF),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: onLevels,
+                          child: Padding(
+                            padding: const EdgeInsets.all(9),
+                            child: Column(children: [
+                              Row(children: [
+                                Expanded(child: Text(
+                                  'Пройдено ${overview.completedCount} из ${overview.totalCount}',
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                )),
+                                const Icon(Icons.chevron_right_rounded, size: 17),
+                              ]),
+                              const SizedBox(height: 6),
+                              LinearProgressIndicator(
+                                value: overview.completionFraction,
+                                minHeight: 5,
+                                color: PrufaniColors.gold,
+                                backgroundColor: const Color(0xFFD5B5F4),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Image.asset(
+                    'assets/prufani/illustrations/$sticker.webp',
+                    height: 146,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: PrufaniPrimaryButton(label: label, onPressed: onPrimaryAction),
+              ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -442,7 +516,7 @@ class HomeFeatureCards extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
         Expanded(
             child: _FeatureCard(
-          icon: PrufaniAssets.daily,
+          icon: 'assets/prufani/icons/features/home_daily_sticker.webp',
           title: 'Загадка дня',
           description: 'Новая цитата каждый день',
           color: const Color(0xFFFFF2D7),
@@ -450,7 +524,7 @@ class HomeFeatureCards extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
             child: _FeatureCard(
-          icon: PrufaniAssets.case404,
+          icon: 'assets/prufani/icons/features/home_case_404_sticker.webp',
           title: 'Дело 404',
           description: 'Особая загадка',
           color: const Color(0xFFEEE6FF),
@@ -478,7 +552,7 @@ class _FeatureCard extends StatelessWidget {
         label: '$title — скоро',
         enabled: false,
         child: Container(
-          height: 88,
+          constraints: const BoxConstraints(minHeight: 100),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
           decoration: BoxDecoration(
             color: color,
@@ -486,7 +560,7 @@ class _FeatureCard extends StatelessWidget {
             boxShadow: _cardShadow,
           ),
           child: Row(children: [
-            Image.asset(icon, width: 42, height: 46, fit: BoxFit.contain),
+            Image.asset(icon, width: 52, height: 54, fit: BoxFit.contain),
             const SizedBox(width: 6),
             Expanded(
                 child: Column(
@@ -550,13 +624,30 @@ class HomeRewardBanner extends StatelessWidget {
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        for (final day in [1, 2, 3, 4, 5, 6, 7])
-          Expanded(child: Column(children: [
-            Image.asset(day == 7 ? PrufaniAssets.coins : day == 4 ? PrufaniAssets.bulb
-                : day == 2 || day == 6 ? PrufaniAssets.heart : PrufaniAssets.coin,
-                width: 23, height: 23),
-            Text('Д$day', style: const TextStyle(fontSize: 11)),
-          ])),
+        for (var day = 1; day <= 7; day++)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: day == 7 ? const Color(0xFFFFEEBD) : Colors.white70,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(children: [
+                    Image.asset(
+                      day == 7 ? 'assets/prufani/icons/features/home_week_chest_sticker.webp'
+                          : day == 4 ? PrufaniAssets.bulb
+                          : day == 2 || day == 6 ? PrufaniAssets.heart : PrufaniAssets.coin,
+                      width: 29, height: 29, fit: BoxFit.contain,
+                    ),
+                    Text('$day', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
       ]),
     ]),
   );

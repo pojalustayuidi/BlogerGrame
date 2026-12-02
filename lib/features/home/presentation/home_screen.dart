@@ -123,11 +123,12 @@ class _PrufaniHomeScreenState extends ConsumerState<PrufaniHomeScreen> {
         ),
         body: Stack(children: [
           Positioned.fill(
-            child: Image.asset(PrufaniAssets.background, fit: BoxFit.cover),
+            child: Image.asset(
+              'assets/prufani/backgrounds/home_sticker_paper.webp',
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+            ),
           ),
-          Positioned(top: 72, right: -38, child: IgnorePointer(child: Opacity(
-            opacity: .12, child: Image.asset('assets/prufani/decor/quote_bubble.png', width: 150),
-          ))),
           SafeArea(
             bottom: false,
             child: Center(
