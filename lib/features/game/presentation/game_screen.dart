@@ -80,6 +80,7 @@ class PrufaniGameScreen extends ConsumerWidget {
       if (!success || !context.mounted) return;
     }
     ref.invalidate(homeOverviewProvider);
+    if (state.isSolved) ref.invalidate(catalogCategoriesProvider);
     Navigator.of(context).pushAndRemoveUntil<void>(
         MaterialPageRoute<void>(builder: (_) => const PrufaniHomeScreen()),
         (route) => false);
