@@ -164,11 +164,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                           ),
                         )
                       : paused
-                          ? _RoundPauseActions(
-                              busy: !state.canLeave,
-                              onContinue: controller.continueWithLife,
-                              onExit: () => _goHome(context, ref, controller, state),
-                            )
+                          ? const SizedBox.shrink()
                       : ended
                           ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -254,12 +250,6 @@ class PrufaniGameScreen extends ConsumerWidget {
                           retryLabel: 'Повторить',
                         ),
                       ],
-                      if (paused)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text('3 попытки закончились',
-                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-                        ),
                       if (!complete && !paused && !state.attempt.paidRound &&
                           state.wallet != null &&
                           state.wallet!.lives == 0) ...[
@@ -295,6 +285,38 @@ class PrufaniGameScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            if (paused) ...[
+              const Positioned.fill(child: ModalBarrier(
+                dismissible: false, color: Color(0x99502F68))),
+              Positioned.fill(child: SafeArea(child: Center(child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Semantics(scopesRoute: true, namesRoute: true, label: 'Попытки закончились',
+                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 370),
+                    child: Material(color: PrufaniColors.cream, borderRadius: BorderRadius.circular(28),
+                      elevation: 12, child: Padding(padding: const EdgeInsets.all(22),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(Icons.disabled_by_default_outlined), SizedBox(width: 6),
+                            Icon(Icons.disabled_by_default_outlined), SizedBox(width: 6),
+                            Icon(Icons.disabled_by_default_outlined),
+                          ]),
+                          const SizedBox(height: 12),
+                          const Text('Попытки закончились', textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 6),
+                          Text('Открыто клеток: ${state.attempt.layout.where((c) => c.isFilled).length}'
+                              ' из ${state.attempt.layout.where((c) => c.isLetter).length}.'),
+                          Text('Жизни: ${state.wallet?.lives ?? '—'}'),
+                          if (warning != null) Text(warning, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          _RoundPauseActions(busy: !state.canLeave,
+                            onContinue: controller.continueWithLife,
+                            onExit: () => _goHome(context, ref, controller, state)),
+                        ]),
+                      )),
+                  )),
+              )))),
+            ],
           ]),
         ),
       ),

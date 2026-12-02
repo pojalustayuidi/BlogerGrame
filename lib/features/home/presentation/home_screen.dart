@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/prufani_theme.dart';
 import '../../catalog/presentation/catalog_screens.dart';
+import '../../../core/di/backend_providers.dart';
+import '../../game/presentation/game_screen.dart';
+import '../../catalog/presentation/catalog_providers.dart';
+import '../domain/home_overview.dart';
 import 'home_providers.dart';
 import 'home_sheets.dart';
 import 'home_widgets.dart';
@@ -26,12 +30,52 @@ class _PrufaniHomeScreenState extends ConsumerState<PrufaniHomeScreen> {
     }
   }
 
-  /// The home CTA is the only entry point into gameplay selection:
-  /// Home -> packs -> levels -> server-confirmed attempt.
-  Future<void> _openPacks() async {
-    await openPrufaniCategoriesPage(context);
-    if (!mounted) return;
-    ref.invalidate(homeOverviewProvider);
+  bool _opening = false;
+
+  Future<void> _levels(HomeOverview overview) async {
+    final category = overview.category;
+    if (category == null) {
+      await openPrufaniCategoriesPage(context);
+    } else {
+      await openPrufaniLevelsPage(context, categorySlug: category.slug,
+          categoryTitle: category.title);
+    }
+    if (mounted) ref.invalidate(homeOverviewProvider);
+  }
+
+  Future<void> _play(HomeOverview overview) async {
+    if (_opening) return;
+    if (!overview.canResume && overview.nextLevel == null) {
+      await _levels(overview);
+      return;
+    }
+    setState(() => _opening = true);
+    try {
+      final auth = ref.read(authRepositoryProvider);
+      final store = ref.read(homeAttemptStoreProvider);
+      final attempt = overview.canResume
+          ? await ref.read(gameRepositoryProvider).getAttempt(overview.activeAttempt!.id)
+          : await ref.read(startOrResumeAttemptProvider)(overview.nextLevel!.id);
+      await store.save(await auth.getPlayerId(), attempt);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => PrufaniGameScreen(initialAttempt: attempt)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(overview.wallet.lives == 0
+            ? 'Для нового уровня нужна жизнь.'
+            : 'Не удалось открыть уровень. Попробуй ещё раз.'),
+      ));
+    } finally {
+      if (mounted) {
+        setState(() => _opening = false);
+        ref.invalidate(homeOverviewProvider);
+        ref.invalidate(catalogCategoriesProvider);
+        if (overview.category != null) {
+          ref.invalidate(catalogLevelsProvider(overview.category!.slug));
+        }
+      }
+    }
   }
 
   Future<void> _openTab(HomeTab tab) async {
@@ -81,6 +125,9 @@ class _PrufaniHomeScreenState extends ConsumerState<PrufaniHomeScreen> {
           Positioned.fill(
             child: Image.asset(PrufaniAssets.background, fit: BoxFit.cover),
           ),
+          Positioned(top: 72, right: -38, child: IgnorePointer(child: Opacity(
+            opacity: .12, child: Image.asset('assets/prufani/decor/quote_bubble.png', width: 150),
+          ))),
           SafeArea(
             bottom: false,
             child: Center(
@@ -112,7 +159,9 @@ class _PrufaniHomeScreenState extends ConsumerState<PrufaniHomeScreen> {
                       if (overview != null)
                         PrufaniProgressCard(
                           overview: overview,
-                          onPrimaryAction: _openPacks,
+                          onPrimaryAction: _opening ? null : () => _play(overview),
+                          onChange: () => showPrufaniCategories(context, ref, overview),
+                          onLevels: () => _levels(overview),
                         )
                       else if (asyncOverview.hasError)
                         HomeErrorPanel(onRetry: _refresh)
@@ -121,9 +170,7 @@ class _PrufaniHomeScreenState extends ConsumerState<PrufaniHomeScreen> {
                       const SizedBox(height: 16),
                       const HomeFeatureCards(),
                       const SizedBox(height: 12),
-                      HomeRewardBanner(
-                        onTap: () => showPrufaniRewards(context),
-                      ),
+                      const HomeRewardBanner(),
                     ],
                   ),
                 ),
