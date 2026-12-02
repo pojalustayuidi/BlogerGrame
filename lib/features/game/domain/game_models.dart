@@ -51,6 +51,7 @@ class BonusReveal {
 class PuzzleAttempt {
   final String id, levelId, category, status;
   final int levelNumber, mistakes, triesRemaining, triesPerLife;
+  final bool paidRound;
   final List<PuzzleCell> layout;
   final List<PuzzleNote> notes;
   final List<BonusChoice> bonusOptions;
@@ -66,6 +67,7 @@ class PuzzleAttempt {
       required this.mistakes,
       required this.triesRemaining,
       required this.triesPerLife,
+      this.paidRound = false,
       required this.layout,
       required this.notes,
       required this.bonusOptions,

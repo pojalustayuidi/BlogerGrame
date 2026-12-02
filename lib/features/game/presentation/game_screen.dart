@@ -64,7 +64,8 @@ class PrufaniGameScreen extends ConsumerWidget {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(23)),
                   title: const Text('Выйти из уровня?'),
-                  content: Text(state.attempt.mistakes > 0
+                  content: Text(!state.roundPaused &&
+                          state.attempt.mistakes % state.attempt.triesPerLife > 0
                       ? 'Буквы сбросятся. За выход после ошибки спишется 1 жизнь.'
                       : 'Введённые буквы сбросятся. Шифр останется прежним.'),
                   actions: [
@@ -114,6 +115,7 @@ class PrufaniGameScreen extends ConsumerWidget {
     final controller = ref.read(provider.notifier);
     final complete = state.isSolved;
     final ended = state.roundEnded;
+    final paused = state.roundPaused;
     final hasPending = state.pending != null;
     final warning = state.message;
 
@@ -157,6 +159,12 @@ class PrufaniGameScreen extends ConsumerWidget {
                             ),
                           ),
                         )
+                      : paused
+                          ? _RoundPauseActions(
+                              busy: !state.canLeave,
+                              onContinue: controller.continueWithLife,
+                              onExit: () => _goHome(context, ref, controller, state),
+                            )
                       : ended
                           ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -242,7 +250,13 @@ class PrufaniGameScreen extends ConsumerWidget {
                           retryLabel: 'Повторить',
                         ),
                       ],
-                      if (!complete &&
+                      if (paused)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text('3 попытки закончились',
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                        ),
+                      if (!complete && !paused && !state.attempt.paidRound &&
                           state.wallet != null &&
                           state.wallet!.lives == 0) ...[
                         const SizedBox(height: 6),
@@ -266,7 +280,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                                         : null,
                                     feedbackPosition: state.feedbackPosition,
                                     feedbackLetter: state.feedbackLetter,
-                                    enabled: !state.busy &&
+                                    enabled: !paused && !state.busy &&
                                         !hasPending &&
                                         !state.needsRefresh,
                                     onSelect: controller.select,
@@ -686,6 +700,40 @@ class _StatChip extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w800)),
       ]));
+}
+
+class _RoundPauseActions extends StatelessWidget {
+  const _RoundPauseActions({
+    required this.busy,
+    required this.onContinue,
+    required this.onExit,
+  });
+
+  final bool busy;
+  final VoidCallback onContinue;
+  final VoidCallback onExit;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton.icon(
+            onPressed: busy ? null : onContinue,
+            icon: const Icon(Icons.favorite_rounded),
+            label: const Text('Продолжить за 1 жизнь · +3 попытки'),
+          ),
+          OutlinedButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.ondemand_video_rounded),
+            label: const Text('Реклама · +3 попытки (скоро)'),
+          ),
+          TextButton(
+            onPressed: busy ? null : onExit,
+            child: const Text('Выйти из уровня'),
+          ),
+        ],
+      );
 }
 
 class _RoundEndedPanel extends StatelessWidget {

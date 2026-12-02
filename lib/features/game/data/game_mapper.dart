@@ -41,6 +41,7 @@ PuzzleAttempt attemptFromJson(Map<String, dynamic> j) => PuzzleAttempt(
     mistakes: (j['mistakes'] as num).toInt(),
     triesRemaining: (j['triesRemaining'] as num).toInt(),
     triesPerLife: (j['triesPerLife'] as num).toInt(),
+    paidRound: j['paidRound'] == true,
     layout: (j['layout'] as List<dynamic>)
         .map((v) => cellFromJson(_map(v)))
         .toList(growable: false),

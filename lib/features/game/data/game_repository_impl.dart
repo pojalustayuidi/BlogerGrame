@@ -1,9 +1,11 @@
+import '../../economy/data/economy_mapper.dart';
+import '../../economy/domain/economy_models.dart';
 import '../../../core/network/authenticated_api_client.dart';
 import '../domain/game_models.dart';
 import '../domain/game_repository.dart';
 import 'game_mapper.dart';
 
-class GameRepositoryImpl implements GameRepository, ForfeitableGameRepository {
+class GameRepositoryImpl implements GameRepository, ForfeitableGameRepository, ContinuableGameRepository {
   final AuthenticatedApiClient _client;
   const GameRepositoryImpl(this._client);
   @override
@@ -66,5 +68,18 @@ class GameRepositoryImpl implements GameRepository, ForfeitableGameRepository {
     final j = await _client.request('POST', '/api/v1/game/attempts/$id/abandon',
         data: <String, dynamic>{});
     return forfeitFromJson(j);
+  }
+
+  @override
+  Future<({PuzzleAttempt attempt, GameWallet wallet})> continueAttempt(
+      String attemptId, int mistakes) async {
+    final json = await _client.request(
+      'POST', '/api/v1/game/attempts/$attemptId/continue',
+      data: {'mistakes': mistakes},
+    );
+    return (
+      attempt: attemptFromJson(Map<String, dynamic>.from(json['attempt'] as Map)),
+      wallet: walletFromJson(Map<String, dynamic>.from(json['wallet'] as Map)),
+    );
   }
 }

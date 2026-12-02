@@ -478,7 +478,7 @@ class PrufaniProgressCard extends StatelessWidget {
               width: double.infinity,
               child: PrufaniPrimaryButton(
                 label: 'Выбрать категорию',
-                onPressed: overview.wallet.lives > 0 ? onPrimaryAction : null,
+                onPressed: onPrimaryAction,
               ),
             ),
           ]),

@@ -53,13 +53,15 @@ class GamePlayState {
       !busy &&
       !initializing &&
       !needsRefresh &&
-      (wallet != null && wallet!.lives > 0) &&
+      (attempt.paidRound || (wallet?.lives ?? 0) > 0) &&
+      !roundPaused &&
       pending == null &&
       attempt.status == 'in_progress' &&
       selectedCell(attempt, selectedPosition) != null &&
       canEditCell(selectedCell(attempt, selectedPosition)!);
 
   bool get isSolved => attempt.status == 'solved';
+  bool get roundPaused => attempt.status == 'in_progress' && attempt.triesRemaining == 0;
   bool get roundEnded => attempt.status == 'abandoned';
   bool get canLeave => !busy && !initializing && pending == null;
 
@@ -175,6 +177,38 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
     }
   }
 
+  Future<void> continueWithLife() async {
+    final game = _game;
+    if (!mounted || !state.canLeave || !state.roundPaused ||
+        game is! ContinuableGameRepository) return;
+    state = state.copyWith(busy: true, message: null, isError: false);
+    try {
+      final result = await (game as ContinuableGameRepository)
+          .continueAttempt(state.attempt.id, state.attempt.mistakes);
+      if (!mounted) return;
+      state = state.copyWith(
+        attempt: result.attempt,
+        wallet: result.wallet,
+        busy: false,
+        selectedPosition: firstEditablePosition(result.attempt),
+      );
+    } on BackendException catch (error) {
+      if (!mounted) return;
+      state = state.copyWith(
+        busy: false,
+        message: error.code == 'NO_LIVES'
+            ? 'Жизни закончились. Дождись восстановления или выйди.'
+            : 'Не удалось продолжить. Повтори попытку.',
+        isError: true,
+      );
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(busy: false, isError: true,
+            message: 'Не удалось продолжить. Повтори попытку.');
+      }
+    }
+  }
+
   Future<PuzzleAttempt?> restart() async {
     if (!mounted || !state.canLeave || state.attempt.status != 'abandoned')
       return null;
@@ -253,7 +287,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
   }
 
   void select(int position) {
-    if (!mounted || state.busy || state.pending != null) return;
+    if (!mounted || state.busy || state.pending != null || state.roundPaused) return;
     final cell = selectedCell(state.attempt, position);
     if (cell == null || !canEditCell(cell)) return;
     unawaited(_feedback.selectedCell());
@@ -389,6 +423,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       final rejected = error is BackendException &&
           const {
             'NO_LIVES',
+            'ROUND_PAUSED',
             'CELL_LOCKED',
             'CELL_ALREADY_CORRECT',
             'ATTEMPT_NOT_ACTIVE',
@@ -453,6 +488,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
       final PuzzleAttempt fresh;
       if (result.solved ||
           result.lostLife ||
+          result.triesRemaining == 0 ||
           result.replayed ||
           (result.correct && confirmedCell?.position != command.position)) {
         fresh = await _game.getAttempt(command.attemptId);
@@ -466,6 +502,7 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
           mistakes: result.mistakes,
           triesRemaining: result.triesRemaining,
           triesPerLife: previous.triesPerLife,
+          paidRound: previous.paidRound,
           layout: confirmedCell == null
               ? previous.layout
               : List.unmodifiable([

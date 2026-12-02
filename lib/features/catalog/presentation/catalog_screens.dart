@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/backend_providers.dart';
+import '../../../core/network/backend_exception.dart';
 import '../../../core/theme/prufani_theme.dart';
 import '../../economy/domain/economy_models.dart';
 import '../../game/domain/game_models.dart';
@@ -200,11 +201,31 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
           const SnackBar(content: Text('Сначала пройди предыдущий уровень.')));
       return;
     }
+    final resuming = knownAttempt?.levelId == level.id &&
+        knownAttempt?.status == 'in_progress';
+    if (level.completed && !resuming) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Перепройти уровень?'),
+          content: Text(level.stars >= 3
+              ? 'Новый раунд стоит 1 жизнь. Все звёзды уже получены.'
+              : 'Новый раунд стоит 1 жизнь. За каждую новую звезду — 5 монет.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false),
+                child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(context, true),
+                child: const Text('Перепройти')),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || _opening) return;
+    }
     setState(() => _opening = true);
     try {
       final currentWallet = await ref.read(economyRepositoryProvider).wallet();
       if (!mounted) return;
-      if (currentWallet.lives <= 0 && !level.completed) {
+      if (currentWallet.lives <= 0 && !level.completed && !resuming) {
         ref.invalidate(homeOverviewProvider);
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Нет жизней. Дождись восстановления.')));
@@ -232,7 +253,9 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Не получилось открыть уровень. Попробуй ещё раз.'),
+        content: Text(error is BackendException && error.code == 'NO_LIVES'
+            ? 'Для нового раунда нужна одна жизнь.'
+            : 'Не получилось открыть уровень. Попробуй ещё раз.'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: 'Детали',
@@ -297,7 +320,7 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
       }
       return const _LevelBottomAction('Проверяем жизни…');
     }
-    if (wallet.lives <= 0) {
+    if (wallet.lives <= 0 && activeAttempt == null) {
       return _LevelBottomAction(
         'Нет жизней',
         detail: _lifeRecoveryLabel(wallet.nextLifeAt),
@@ -628,8 +651,8 @@ class _LevelBoard extends StatelessWidget {
         _ when level.completed => PrufaniLevelTileStatus.completed,
         _ when level.id != recommendedId => PrufaniLevelTileStatus.locked,
         _ when lives == null => PrufaniLevelTileStatus.unavailable,
-        _ when lives! <= 0 => PrufaniLevelTileStatus.noLives,
         _ when resuming => PrufaniLevelTileStatus.resume,
+        _ when lives! <= 0 => PrufaniLevelTileStatus.noLives,
         _ => PrufaniLevelTileStatus.ready,
       };
 
@@ -657,7 +680,8 @@ class _LevelBoard extends StatelessWidget {
                     status: _status(level),
                     onTap: !opening &&
                             (level.completed ||
-                              (level.id == recommendedId && (lives ?? 0) > 0))
+                              (level.id == recommendedId &&
+                                  (resuming || (lives ?? 0) > 0)))
                         ? () => onLevel(level)
                         : null,
                   ),
