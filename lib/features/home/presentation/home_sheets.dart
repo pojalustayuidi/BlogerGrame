@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/backend_providers.dart';
 import '../../../core/theme/prufani_theme.dart';
 import '../../economy/domain/economy_models.dart';
+import '../../economy/presentation/shop_screen.dart';
 import '../../game/domain/game_models.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../domain/home_overview.dart';
 import 'home_providers.dart';
 import 'home_widgets.dart';
@@ -174,56 +176,10 @@ Future<void> showPrufaniAttempt(
   );
 }
 
-Future<void> showPrufaniShop(BuildContext context, WidgetRef ref) async {
-  final offersFuture = ref.read(economyRepositoryProvider).shopOffers();
-  await _openSheet(
-    context,
-    title: 'Магазин',
-    child: FutureBuilder<List<ShopOffer>>(
-      future: offersFuture,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Text('Не удалось загрузить предложения магазина.');
-        }
-        if (!snapshot.hasData) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: CircularProgressIndicator(color: PrufaniColors.primary),
-          );
-        }
-        final offers = snapshot.data!;
-        return Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text(
-              'Предложения получены с сервера. Покупки добавим '
-              'при разработке полного экрана магазина.',
-              style: TextStyle(color: PrufaniColors.muted, fontSize: 12.5)),
-          const SizedBox(height: 12),
-          for (final offer in offers.take(5))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _SheetChoice(
-                icon: offer.kind.toLowerCase().contains('life')
-                    ? PrufaniAssets.heart
-                    : PrufaniAssets.bulb,
-                title: '${_offerTitle(offer.kind)} ×${offer.quantity}',
-                description: '${offer.costCoins} монет',
-                selected: false,
-                onTap: null, // prices visible, purchase not implemented yet
-              ),
-            ),
-          if (offers.isEmpty) const Text('Предложений пока нет.'),
-        ]);
-      },
-    ),
-  );
-}
-
-String _offerTitle(String kind) {
-  final value = kind.toLowerCase();
-  if (value.contains('life')) return 'Жизни';
-  if (value.contains('hint')) return 'Подсказки';
-  return 'Набор';
-}
+Future<void> showPrufaniShop(BuildContext context) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PrufaniShopScreen()),
+    );
 
 Future<void> showPrufaniProfile(BuildContext context, WidgetRef ref) async {
   final idFuture = ref.read(authRepositoryProvider).getPlayerId();
@@ -270,21 +226,9 @@ Future<void> showPrufaniProfile(BuildContext context, WidgetRef ref) async {
   );
 }
 
-Future<void> showPrufaniSettings(BuildContext context) async => _openSheet(
-      context,
-      title: 'Настройки',
-      child: const Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.tune_rounded, color: PrufaniColors.primary, size: 60),
-        SizedBox(height: 12),
-        Text(
-            'Параметры звука, языка и уведомлений '
-            'сделаем в отдельном экране настроек.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: PrufaniColors.muted)),
-        SizedBox(height: 12),
-        Text('ПРУФАНИ! · UI v1',
-            style: TextStyle(fontSize: 12, color: PrufaniColors.primaryDark)),
-      ]),
+Future<void> showPrufaniSettings(BuildContext context) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PrufaniSettingsScreen()),
     );
 
 Future<void> showPrufaniLives(BuildContext context, GameWallet wallet) async =>

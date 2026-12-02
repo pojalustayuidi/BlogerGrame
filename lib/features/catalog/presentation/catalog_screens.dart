@@ -69,7 +69,7 @@ class PrufaniCategoriesPage extends ConsumerWidget {
         await openPrufaniAchievementsPage(context);
         return;
       case HomeTab.shop:
-        await showPrufaniShop(context, ref);
+        await showPrufaniShop(context);
         return;
       case HomeTab.profile:
         await showPrufaniProfile(context, ref);
@@ -97,7 +97,7 @@ class PrufaniCategoriesPage extends ConsumerWidget {
             _CatalogTopBar(
               wallet: wallet,
               onBack: () => Navigator.of(context).pop(),
-              onCoins: () => showPrufaniShop(context, ref),
+              onCoins: () => showPrufaniShop(context),
               onLives:
                   wallet == null ? null : () => showPrufaniLives(context, wallet),
             ),
@@ -356,7 +356,7 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
             _CatalogTopBar(
               wallet: wallet,
               onBack: () => Navigator.of(context).pop(),
-              onCoins: () => showPrufaniShop(context, ref),
+              onCoins: () => showPrufaniShop(context),
               onLives:
                   wallet == null ? null : () => showPrufaniLives(context, wallet),
             ),
@@ -739,7 +739,7 @@ class PrufaniAchievementsPage extends ConsumerWidget {
               case HomeTab.achievements:
                 break;
               case HomeTab.shop:
-                await showPrufaniShop(context, ref);
+                await showPrufaniShop(context);
                 break;
               case HomeTab.profile:
                 await showPrufaniProfile(context, ref);
@@ -751,7 +751,7 @@ class PrufaniAchievementsPage extends ConsumerWidget {
           _CatalogTopBar(
             wallet: ref.watch(homeOverviewProvider).asData?.value.wallet,
             onBack: () => Navigator.of(context).pop(),
-            onCoins: () => showPrufaniShop(context, ref),
+            onCoins: () => showPrufaniShop(context),
           ),
           const SizedBox(height: 36),
           Image.asset('assets/prufani/icons/features/trophy.png',

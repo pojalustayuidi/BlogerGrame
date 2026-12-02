@@ -43,7 +43,7 @@ class _PrufaniHomeScreenState extends ConsumerState<PrufaniHomeScreen> {
         await openPrufaniAchievementsPage(context);
         return;
       case HomeTab.shop:
-        await showPrufaniShop(context, ref);
+        await showPrufaniShop(context);
         return;
       case HomeTab.profile:
         await showPrufaniProfile(context, ref);
@@ -100,10 +100,10 @@ class _PrufaniHomeScreenState extends ConsumerState<PrufaniHomeScreen> {
                       if (overview != null)
                         ResourceStrip(
                           wallet: overview.wallet,
-                          onCoins: () => showPrufaniShop(context, ref),
+                          onCoins: () => showPrufaniShop(context),
                           onLives: () =>
                               showPrufaniLives(context, overview.wallet),
-                          onHints: () => showPrufaniShop(context, ref),
+                          onHints: () => showPrufaniShop(context),
                           onRegenDue: () => _refresh(),
                         )
                       else

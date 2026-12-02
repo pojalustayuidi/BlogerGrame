@@ -1,10 +1,11 @@
-import 'dart:math';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/backend_providers.dart';
 import '../../../core/network/backend_exception.dart';
+import '../../../core/network/request_id.dart';
+import '../../../providers/settings_provider.dart';
 import '../../economy/domain/economy_models.dart';
 import '../../economy/domain/economy_repository.dart';
 import '../domain/game_models.dart';
@@ -12,6 +13,8 @@ import '../domain/game_repository.dart';
 import 'game_pending_store.dart';
 import 'game_ui_logic.dart';
 import 'game_feedback.dart';
+
+export '../../../core/network/request_id.dart';
 
 const Object _unchanged = Object();
 
@@ -574,17 +577,6 @@ class PrufaniGameController extends StateNotifier<GamePlayState> {
   }
 }
 
-/// UUIDv4 without adding a new dependency.
-String generateRequestId() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-}
-
 final prufaniGameProvider = StateNotifierProvider.autoDispose
     .family<PrufaniGameController, GamePlayState, PuzzleAttempt>(
         (ref, attempt) {
@@ -593,6 +585,11 @@ final prufaniGameProvider = StateNotifierProvider.autoDispose
     gameRepository: ref.read(gameRepositoryProvider),
     economyRepository: ref.read(economyRepositoryProvider),
     pendingStore: PendingLetterStore(),
+    feedback: PrufaniGameFeedback(
+      soundEnabled: () => ref.read(settingsProvider).valueOrNull?.soundEnabled ?? true,
+      vibrationEnabled: () =>
+          ref.read(settingsProvider).valueOrNull?.vibrationEnabled ?? true,
+    ),
   );
   Future<void>.microtask(controller.initialize);
   return controller;
