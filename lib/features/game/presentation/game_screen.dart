@@ -284,38 +284,15 @@ class PrufaniGameScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            if (paused) ...[
-              const Positioned.fill(child: ModalBarrier(
-                dismissible: false, color: Color(0x99502F68))),
-              Positioned.fill(child: SafeArea(child: Center(child: SingleChildScrollView(
-                padding: const EdgeInsets.all(22),
-                child: Semantics(scopesRoute: true, namesRoute: true, label: 'Попытки закончились',
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 370),
-                    child: Material(color: PrufaniColors.cream, borderRadius: BorderRadius.circular(28),
-                      elevation: 12, child: Padding(padding: const EdgeInsets.all(22),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Icon(Icons.disabled_by_default_outlined), SizedBox(width: 6),
-                            Icon(Icons.disabled_by_default_outlined), SizedBox(width: 6),
-                            Icon(Icons.disabled_by_default_outlined),
-                          ]),
-                          const SizedBox(height: 12),
-                          const Text('Попытки закончились', textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 6),
-                          Text('Открыто клеток: ${state.attempt.layout.where((c) => c.isFilled).length}'
-                              ' из ${state.attempt.layout.where((c) => c.isLetter).length}.'),
-                          Text('Жизни: ${state.wallet?.lives ?? '—'}'),
-                          if (warning != null) Text(warning, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          _RoundPauseActions(busy: !state.canLeave,
-                            onContinue: controller.continueWithLife,
-                            onExit: () => _goHome(context, ref, controller, state)),
-                        ]),
-                      )),
-                  )),
-              )))),
-            ],
+            Positioned.fill(
+              child: paused
+                  ? _RoundPauseOverlay(
+                      state: state,
+                      onContinue: controller.continueWithLife,
+                      onExit: () => _goHome(context, ref, controller, state),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ]),
         ),
       ),
@@ -729,6 +706,77 @@ class _StatChip extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w800)),
       ]));
+}
+
+class _RoundPauseOverlay extends StatelessWidget {
+  const _RoundPauseOverlay({
+    required this.state,
+    required this.onContinue,
+    required this.onExit,
+  });
+
+  final GamePlayState state;
+  final VoidCallback onContinue;
+  final VoidCallback onExit;
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = state.attempt.layout.where((cell) => cell.isLetter);
+    final filled = letters.where((cell) => cell.isFilled).length;
+
+    return BlockSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
+        child: ColoredBox(
+          color: const Color(0x99502F68),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.all(22),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 370),
+                  child: Card(
+                    color: PrufaniColors.cream,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.heart_broken_rounded,
+                              color: PrufaniColors.primaryDark, size: 32),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Попытки закончились',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+                          ),
+                          Text('Открыто клеток: $filled из ${letters.length}'),
+                          Text('Жизни: ${state.wallet?.lives ?? '—'}'),
+                          if (state.message case final message?)
+                            Text(message, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          _RoundPauseActions(
+                            busy: !state.canLeave,
+                            onContinue: onContinue,
+                            onExit: onExit,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _RoundPauseActions extends StatelessWidget {
