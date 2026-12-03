@@ -15,9 +15,11 @@ class PrufaniPlayHeader extends StatelessWidget {
       {super.key,
       required this.onBack,
       required this.attempt,
+      this.onHelp,
       this.wallet,
       this.exitEnabled = true});
   final VoidCallback onBack;
+  final VoidCallback? onHelp;
   final PuzzleAttempt attempt;
   final GameWallet? wallet;
   final bool exitEnabled;
@@ -49,6 +51,13 @@ class PrufaniPlayHeader extends StatelessWidget {
                       child: Icon(Icons.home_rounded,
                           size: 26, color: PrufaniColors.primaryDark)))),
           const SizedBox(width: 7),
+          if (onHelp != null)
+            IconButton(
+              tooltip: 'Как играть',
+              onPressed: onHelp,
+              color: PrufaniColors.primaryDark,
+              icon: const Icon(Icons.help_rounded, size: 24),
+            ),
           Expanded(
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -273,6 +282,8 @@ class PrufaniCipherBoard extends StatelessWidget {
     this.feedbackPosition,
     this.feedbackLetter,
     this.cellAnchors,
+    this.wallet,
+    this.onHint,
     this.enabled = true,
   });
 
@@ -284,11 +295,17 @@ class PrufaniCipherBoard extends StatelessWidget {
   final Map<int, GlobalKey>? cellAnchors;
   final ValueChanged<int> onSelect;
   final bool enabled;
+  final GameWallet? wallet;
+  final VoidCallback? onHint;
 
   @override
   Widget build(BuildContext context) {
     final completedNumbers = completedCipherNumbers(attempt);
-    final remaining = remainingCipherNumberCount(attempt);
+    final selectedNumber = selectedPosition == null
+        ? null
+        : attempt.layout
+            .where((cell) => cell.position == selectedPosition)
+            .firstOrNull?.number;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 15),
@@ -302,36 +319,10 @@ class PrufaniCipherBoard extends StatelessWidget {
         ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Icons.format_quote_rounded,
-              color: PrufaniColors.primary, size: 22),
-          const SizedBox(width: 4),
-          const Expanded(
-              child: Text('Разгадай цитату',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 13,
-                      color: PrufaniColors.ink,
-                      fontWeight: FontWeight.w900))),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            child: Container(
-              key: ValueKey('remaining-$remaining'),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEEDDFB),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text('Осталось чисел: $remaining',
-                  style: const TextStyle(
-                      fontSize: 10,
-                      color: PrufaniColors.primaryDark,
-                      fontWeight: FontWeight.w800)),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 12),
+        PrufaniGameToolbar(
+          attempt: attempt, wallet: wallet, onHint: onHint, enabled: enabled,
+        ),
+        const SizedBox(height: 10),
         LayoutBuilder(builder: (context, constraints) {
           final width = constraints.maxWidth;
           final tileWidth = ((width - 30) / 9).clamp(24.0, 37.0).toDouble();
@@ -360,7 +351,9 @@ class PrufaniCipherBoard extends StatelessWidget {
                           width: tileWidth,
                           height: tileHeight,
                           selected: word[i].position == selectedPosition,
-                          sameNumber: false,
+                          sameNumber: selectedNumber != null &&
+                              word[i].number == selectedNumber &&
+                              !word[i].isFilled,
                           hideNumber: completedNumbers.contains(word[i].number),
                           wrong: word[i].position == wrongPosition,
                           previewLetter: word[i].position == feedbackPosition
@@ -509,7 +502,7 @@ class _CipherTileState extends State<_CipherTile>
         : widget.selected
             ? const Color(0xFF682ABC)
             : widget.sameNumber
-                ? const Color(0xFFFFE9AB)
+                ? const Color(0xFFF7EDFF)
                 : given
                     ? const Color(0xFFDDF6E9)
                     : cell.hinted
@@ -523,7 +516,7 @@ class _CipherTileState extends State<_CipherTile>
         : widget.selected
             ? const Color(0xFF481884)
             : widget.sameNumber
-                ? const Color(0xFFF4B83F)
+                ? const Color(0xFFAC71ED)
                 : const Color(0xFFE2CFBF);
     return Semantics(
       button: widget.onTap != null,
@@ -805,71 +798,67 @@ class _LetterKeyState extends State<_LetterKey> {
 class PrufaniGameToolbar extends StatelessWidget {
   const PrufaniGameToolbar({
     super.key,
-    required this.onHint,
-    required this.wallet,
-    required this.enabled,
     required this.attempt,
+    this.wallet,
+    this.onHint,
+    this.enabled = true,
   });
 
-  final VoidCallback onHint;
-  final GameWallet? wallet;
-  final bool enabled;
   final PuzzleAttempt attempt;
+  final GameWallet? wallet;
+  final VoidCallback? onHint;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final letters = attempt.layout.where((cell) => cell.isLetter);
     final total = letters.length;
     final filled = letters.where((cell) => cell.isFilled).length;
-    final hints = wallet?.hints;
-    final label = hints == null ? 'Подсказка' : 'Подсказка · $hints';
-
-    return Row(children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Клетки: $filled из $total',
-              style: const TextStyle(
-                color: PrufaniColors.primaryDark,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 5),
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: total == 0 ? 0.0 : filled / total),
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              builder: (context, value, _) => LinearProgressIndicator(
-                value: value,
-                minHeight: 5,
-                borderRadius: BorderRadius.circular(5),
-                color: PrufaniColors.primary,
-                backgroundColor: const Color(0xFFE8D9F7),
-                semanticsLabel: 'Прогресс уровня',
-                semanticsValue: '$filled из $total',
-              ),
-            ),
-          ],
+    final hints = wallet?.hints ?? 0;
+    return Column(children: [
+      Row(children: [
+        Image.asset('assets/prufani/illustrations/game_guide_quote.webp',
+            width: 34, height: 29, excludeFromSemantics: true),
+        const SizedBox(width: 4),
+        const Expanded(
+          child: Text('Цитата',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
         ),
-      ),
-      const SizedBox(width: 12),
-      Flexible(
-        child: FilledButton.tonalIcon(
-          onPressed: enabled ? onHint : null,
-          icon: Image.asset(PrufaniAssets.bulb, width: 22, height: 22),
-          label: Text(label),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            backgroundColor: const Color(0xFFFFEFCB),
-            foregroundColor: PrufaniColors.primaryDark,
+        if (onHint != null)
+          FilledButton.tonalIcon(
+            onPressed: enabled ? onHint : null,
+            icon: Opacity(
+              opacity: hints > 0 ? 1 : .48,
+              child: Image.asset(PrufaniAssets.bulb, width: 19, height: 19),
+            ),
+            label: Text(hints > 0 ? 'Подсказка · $hints' : 'Подсказка'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              backgroundColor: hints > 0
+                  ? const Color(0xFFFFE5A0)
+                  : const Color(0xFFF6EDDD),
+              foregroundColor: PrufaniColors.primaryDark,
+            ),
+          ),
+      ]),
+      const SizedBox(height: 3),
+      Row(children: [
+        Text('$filled из $total',
+            style: const TextStyle(
+                color: PrufaniColors.primaryDark, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 9),
+        Expanded(
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0.0 : filled / total,
+            minHeight: 5,
+            borderRadius: BorderRadius.circular(5),
+            color: PrufaniColors.primary,
+            backgroundColor: const Color(0xFFE8D9F7),
+            semanticsLabel: 'Прогресс уровня',
+            semanticsValue: '$filled из $total',
           ),
         ),
-      ),
+      ]),
     ]);
   }
 }

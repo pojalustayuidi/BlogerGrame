@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/prufani_theme.dart';
 import '../../../core/di/backend_providers.dart';
+import '../../economy/domain/economy_models.dart';
 import '../../home/presentation/home_providers.dart';
 import '../../home/presentation/home_screen.dart';
 import '../../catalog/presentation/catalog_providers.dart';
 import '../domain/game_models.dart';
+import 'game_guide.dart';
 import 'game_play_controller.dart';
 import 'game_widgets.dart';
 
@@ -186,14 +188,6 @@ class PrufaniGameScreen extends ConsumerWidget {
                                             vertical: 15)),
                                   )))
                           : Column(mainAxisSize: MainAxisSize.min, children: [
-                              PrufaniGameToolbar(
-                                attempt: state.attempt,
-                                wallet: state.wallet,
-                                enabled: state.canType,
-                                onHint: () =>
-                                    _confirmHint(context, controller, state),
-                              ),
-                              const SizedBox(height: 5),
                               PrufaniKeyboard(
                                 attempt: state.attempt,
                                 enabled: state.canType,
@@ -226,6 +220,7 @@ class PrufaniGameScreen extends ConsumerWidget {
                         wallet: state.wallet,
                         attempt: state.attempt,
                         exitEnabled: state.canLeave,
+                        onHelp: () => showPrufaniGameGuide(context),
                       ),
                       const SizedBox(height: 5),
                       SizedBox(
@@ -282,6 +277,8 @@ class PrufaniGameScreen extends ConsumerWidget {
                                         !hasPending &&
                                         !state.needsRefresh,
                                     onSelect: controller.select,
+                                    wallet: state.wallet,
+                                    onHint: () => _confirmHint(context, controller, state),
                                   ),
                       ),
                     ]),
@@ -342,6 +339,8 @@ class PrufaniBoardViewport extends StatefulWidget {
     this.feedbackPosition,
     this.feedbackLetter,
     this.enabled = true,
+    this.wallet,
+    this.onHint,
   });
 
   final PuzzleAttempt attempt;
@@ -351,6 +350,8 @@ class PrufaniBoardViewport extends StatefulWidget {
   final String? feedbackLetter;
   final ValueChanged<int> onSelect;
   final bool enabled;
+  final GameWallet? wallet;
+  final VoidCallback? onHint;
 
   @override
   State<PrufaniBoardViewport> createState() => _PrufaniBoardViewportState();
@@ -494,6 +495,8 @@ class _PrufaniBoardViewportState extends State<PrufaniBoardViewport> {
                       feedbackLetter: widget.feedbackLetter,
                       enabled: widget.enabled,
                       onSelect: widget.onSelect,
+                      wallet: widget.wallet,
+                      onHint: widget.onHint,
                     ),
                   ),
                 ),
