@@ -723,9 +723,6 @@ class _RoundPauseOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final letters = state.attempt.layout.where((cell) => cell.isLetter);
-    final filled = letters.where((cell) => cell.isFilled).length;
-
     return BlockSemantics(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -745,43 +742,36 @@ class _RoundPauseOverlay extends StatelessWidget {
                       borderRadius: BorderRadius.circular(28),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Semantics(
-                            label: 'Попытки исчерпаны',
-                            excludeSemantics: true,
-                            child: Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (var i = 0; i < state.attempt.triesPerLife; i++)
-                                  Container(
-                                    width: 37,
-                                    height: 37,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFBE0EA),
-                                      borderRadius: BorderRadius.circular(11),
-                                      border: Border.all(color: const Color(0xFFF0BACF)),
-                                    ),
-                                    child: const Icon(Icons.close_rounded,
-                                        color: Color(0xFFA53B65), size: 20),
-                                  ),
-                              ],
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              gradient: const LinearGradient(colors: [
+                                Color(0xFF7939C7), Color(0xFF4D2085),
+                              ]),
                             ),
+                            child: Column(children: [
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 6,
+                                children: [
+                                  for (var i = 0; i < state.attempt.triesPerLife; i++)
+                                    const Icon(Icons.cancel_outlined,
+                                        color: Color(0xFFF6CBEE), size: 23),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              const Text('Попытки закончились',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.white,
+                                      fontSize: 21, fontWeight: FontWeight.w900)),
+                            ]),
                           ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Попытки закончились',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
-                          ),
-                          const SizedBox(height: 8),
-                          Text('Открыто $filled из ${letters.length}',
-                              style: const TextStyle(color: PrufaniColors.primaryDark)),
-                          Text('Жизни: ${state.wallet?.lives ?? '—'}'),
                           if (state.message case final message?)
                             Text(message, textAlign: TextAlign.center),
                           const SizedBox(height: 12),
@@ -831,7 +821,7 @@ class _RoundPauseActions extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Продолжить', style: TextStyle(fontWeight: FontWeight.w900)),
-                Text('−1 жизнь  ·  +3 попытки'),
+                Text('−1 жизнь · +3 попытки', style: TextStyle(fontSize: 12)),
               ],
             ),
           ),
@@ -846,7 +836,7 @@ class _RoundPauseActions extends StatelessWidget {
               children: [
                 Icon(Icons.ondemand_video_rounded, color: PrufaniColors.primaryDark),
                 SizedBox(width: 8),
-                Expanded(child: Text('Реклама · +3 попытки')),
+                Expanded(child: Text('Реклама · +3 попытки', style: TextStyle(fontSize: 13))),
                 SizedBox(width: 6),
                 Text('Скоро', style: TextStyle(
                   color: PrufaniColors.primaryDark, fontWeight: FontWeight.w800,
