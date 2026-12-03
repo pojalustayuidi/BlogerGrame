@@ -281,7 +281,6 @@ class PrufaniCipherBoard extends StatelessWidget {
     this.wrongPosition,
     this.feedbackPosition,
     this.feedbackLetter,
-    this.cellAnchors,
     this.wallet,
     this.onHint,
     this.enabled = true,
@@ -292,7 +291,6 @@ class PrufaniCipherBoard extends StatelessWidget {
   final int? wrongPosition;
   final int? feedbackPosition;
   final String? feedbackLetter;
-  final Map<int, GlobalKey>? cellAnchors;
   final ValueChanged<int> onSelect;
   final bool enabled;
   final GameWallet? wallet;
@@ -301,11 +299,6 @@ class PrufaniCipherBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final completedNumbers = completedCipherNumbers(attempt);
-    final selectedNumber = selectedPosition == null
-        ? null
-        : attempt.layout
-            .where((cell) => cell.position == selectedPosition)
-            .firstOrNull?.number;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 15),
@@ -341,19 +334,28 @@ class PrufaniCipherBoard extends StatelessWidget {
               runSpacing: 9,
               children: [
                 for (final word in words)
-                  Row(mainAxisSize: MainAxisSize.min, children: [
+                  AnimatedContainer(
+                    key: ValueKey(word.first.position),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: word.any((cell) => cell.isLetter) &&
+                              word.every((cell) => !cell.isLetter || cell.isFilled)
+                          ? const Color(0xFFD4F5E5)
+                          : Colors.transparent,
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                     for (var i = 0; i < word.length; i++) ...[
                       if (word[i].isLetter)
                         _CipherTile(
                           key: ValueKey('cipher-cell-${word[i].position}'),
-                          cellAnchor: cellAnchors?[word[i].position],
                           cell: word[i],
                           width: tileWidth,
                           height: tileHeight,
                           selected: word[i].position == selectedPosition,
-                          sameNumber: selectedNumber != null &&
-                              word[i].number == selectedNumber &&
-                              !word[i].isFilled,
                           hideNumber: completedNumbers.contains(word[i].number),
                           wrong: word[i].position == wrongPosition,
                           previewLetter: word[i].position == feedbackPosition
@@ -377,7 +379,7 @@ class PrufaniCipherBoard extends StatelessWidget {
                       if (i != word.length - 1)
                         const SizedBox(width: betweenCells),
                     ],
-                  ]),
+                  ])),
               ],
             ),
           );
@@ -420,22 +422,18 @@ class _CipherTile extends StatefulWidget {
     required this.width,
     required this.height,
     required this.selected,
-    required this.sameNumber,
     required this.hideNumber,
     required this.wrong,
     required this.onTap,
     this.previewLetter,
-    this.cellAnchor,
   });
   final PuzzleCell cell;
   final double width;
   final double height;
   final bool selected;
-  final bool sameNumber;
   final bool hideNumber;
   final bool wrong;
   final String? previewLetter;
-  final GlobalKey? cellAnchor;
   final VoidCallback? onTap;
 
   @override
@@ -474,15 +472,16 @@ class _CipherTileState extends State<_CipherTile>
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return _tile(context);
     return AnimatedBuilder(
       animation: _reaction,
       child: _tile(context),
       builder: (context, child) {
         final t = _reaction.value;
         final shake =
-            _lastWasWrong ? math.sin(t * math.pi * 6) * (1 - t) * 5.0 : 0.0;
+            _lastWasWrong ? math.sin(t * math.pi * 4) * (1 - t) * 3.0 : 0.0;
         final pop = !_lastWasWrong && _reaction.isAnimating
-            ? 1 + math.sin(t * math.pi) * .09
+            ? 1 + math.sin(t * math.pi) * .045
             : 1.0;
         return Transform.translate(
           offset: Offset(shake, 0),
@@ -501,23 +500,19 @@ class _CipherTileState extends State<_CipherTile>
         ? const Color(0xFFFFD5DE)
         : widget.selected
             ? const Color(0xFF682ABC)
-            : widget.sameNumber
-                ? const Color(0xFFF7EDFF)
-                : given
-                    ? const Color(0xFFDDF6E9)
-                    : cell.hinted
-                        ? const Color(0xFFE7DAFF)
-                        : filled
-                            ? const Color(0xFFD4F5E5)
-                            : Colors.white;
+            : given
+                ? const Color(0xFFDDF6E9)
+                : cell.hinted
+                    ? const Color(0xFFE7DAFF)
+                    : filled
+                        ? const Color(0xFFD4F5E5)
+                        : Colors.white;
     final fg = widget.selected && !widget.wrong ? Colors.white : _deep;
     final border = widget.wrong
         ? const Color(0xFFE65B78)
         : widget.selected
             ? const Color(0xFF481884)
-            : widget.sameNumber
-                ? const Color(0xFFAC71ED)
-                : const Color(0xFFE2CFBF);
+            : const Color(0xFFE2CFBF);
     return Semantics(
       button: widget.onTap != null,
       selected: widget.selected,
@@ -530,7 +525,6 @@ class _CipherTileState extends State<_CipherTile>
           onTap: widget.onTap,
           borderRadius: BorderRadius.circular(11),
           child: AnimatedContainer(
-            key: widget.cellAnchor,
             duration: const Duration(milliseconds: 210),
             curve: Curves.easeOutCubic,
             width: widget.width,
@@ -540,14 +534,12 @@ class _CipherTileState extends State<_CipherTile>
               borderRadius: BorderRadius.circular(11),
               border: Border.all(
                   color: border,
-                  width: widget.selected || widget.sameNumber ? 2 : 1),
+                  width: widget.selected ? 2 : 1),
               boxShadow: [
                 BoxShadow(
                     color: widget.selected
                         ? const Color(0x4C7649D8)
-                        : widget.sameNumber
-                            ? const Color(0x36E8A82B)
-                            : const Color(0x168054B5),
+                        : const Color(0x168054B5),
                     blurRadius: widget.selected ? 7 : 3,
                     offset: const Offset(0, 3)),
               ],
@@ -559,8 +551,10 @@ class _CipherTileState extends State<_CipherTile>
                 Expanded(
                     child: Center(
                         child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 190),
-                  switchInCurve: Curves.easeOutBack,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeIn,
                   transitionBuilder: (child, animation) => ScaleTransition(
                       scale:

@@ -165,8 +165,6 @@ class PrufaniGameScreen extends ConsumerWidget {
                             ),
                           ),
                         )
-                      : paused
-                          ? const SizedBox.shrink()
                       : ended
                           ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -359,7 +357,6 @@ class PrufaniBoardViewport extends StatefulWidget {
 
 class _PrufaniBoardViewportState extends State<PrufaniBoardViewport> {
   final ScrollController _scroll = ScrollController();
-  final Map<int, GlobalKey> _cellAnchors = <int, GlobalKey>{};
   bool _hasOverflow = false;
   bool _updateScheduled = false;
   double _thumbFraction = 0.9;
@@ -368,7 +365,6 @@ class _PrufaniBoardViewportState extends State<PrufaniBoardViewport> {
   @override
   void initState() {
     super.initState();
-    _syncCellAnchors();
     _scheduleMetricsUpdate();
     _scrollSelectionIntoView();
   }
@@ -377,25 +373,11 @@ class _PrufaniBoardViewportState extends State<PrufaniBoardViewport> {
   void didUpdateWidget(covariant PrufaniBoardViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.attempt != widget.attempt) {
-      _syncCellAnchors();
       _scheduleMetricsUpdate();
     }
-    if (oldWidget.selectedPosition != widget.selectedPosition) {
+    if (oldWidget.selectedPosition != widget.selectedPosition ||
+        (!oldWidget.enabled && widget.enabled)) {
       _scrollSelectionIntoView();
-    }
-  }
-
-  // Keys remain stable across server refreshes so reactions can animate and
-  // automatic scroll can locate the newly selected physical cell.
-  void _syncCellAnchors() {
-    final positions = <int>{
-      for (final cell in widget.attempt.layout)
-        if (cell.isLetter) cell.position,
-    };
-    _cellAnchors.removeWhere((position, _) => !positions.contains(position));
-    for (final position in positions) {
-      _cellAnchors.putIfAbsent(
-          position, () => GlobalKey(debugLabel: 'game-cell-$position'));
     }
   }
 
@@ -406,13 +388,28 @@ class _PrufaniBoardViewportState extends State<PrufaniBoardViewport> {
           !_scroll.position.hasContentDimensions) return;
       final selected = widget.selectedPosition;
       if (selected == null) return;
-      final target = _cellAnchors[selected]?.currentContext;
-      if (target == null) return;
+      if (!widget.enabled) return;
+      final key = ValueKey('cipher-cell-$selected');
+      Element? target;
+      void findCell(Element element) {
+        if (target != null) return;
+        if (element.widget.key == key) {
+          target = element;
+        } else {
+          element.visitChildren(findCell);
+        }
+      }
+
+      context.visitChildElements(findCell);
+      final cell = target;
+      if (cell == null) return;
       // Does not scroll if the cell is already visible. When a long quote
       // moves the selection below the fold, gently reveal it in-place.
       Scrollable.ensureVisible(
-        target,
-        duration: const Duration(milliseconds: 250),
+        cell,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
         alignment: .4,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
@@ -489,7 +486,6 @@ class _PrufaniBoardViewportState extends State<PrufaniBoardViewport> {
                     child: PrufaniCipherBoard(
                       attempt: widget.attempt,
                       selectedPosition: widget.selectedPosition,
-                      cellAnchors: _cellAnchors,
                       wrongPosition: widget.wrongPosition,
                       feedbackPosition: widget.feedbackPosition,
                       feedbackLetter: widget.feedbackLetter,
