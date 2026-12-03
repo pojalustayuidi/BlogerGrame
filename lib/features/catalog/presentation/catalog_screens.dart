@@ -391,6 +391,7 @@ class _PrufaniLevelsPageState extends ConsumerState<PrufaniLevelsPage> {
               title: widget.categoryTitle ?? _categoryTitle(widget.categorySlug),
               completed: ordered?.where((level) => level.completed).length ?? 0,
               total: ordered?.length ?? 0,
+              stars: ordered?.fold<int>(0, (sum, level) => sum + level.stars) ?? 0,
             ),
             const SizedBox(height: 14),
             Expanded(
@@ -585,12 +586,14 @@ class _LevelHeader extends StatelessWidget {
     required this.title,
     required this.completed,
     required this.total,
+    required this.stars,
   });
 
   final String slug;
   final String title;
   final int completed;
   final int total;
+  final int stars;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -610,7 +613,40 @@ class _LevelHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: _catalogTitleStyle.copyWith(color: Colors.white)),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(title, style: _catalogTitleStyle.copyWith(color: Colors.white)),
+                        if (total > 0)
+                          Semantics(
+                            label: 'Звёзды категории: $stars из ${total * 3}',
+                            excludeSemantics: true,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF49188B),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.white30),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.star_rounded, color: Color(0xFFFFDE57), size: 18),
+                                  const SizedBox(width: 3),
+                                  Text('$stars/${total * 3}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                      )),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     if (total > 0) ...[
                       const SizedBox(height: 6),
                       PrufaniCatalogProgress(
