@@ -129,172 +129,174 @@ class PrufaniGameScreen extends ConsumerWidget {
       value: SystemUiOverlayStyle.dark,
       child: PopScope(
         canPop: false,
-        child: Scaffold(
-          backgroundColor: PrufaniColors.cream,
-          resizeToAvoidBottomInset: true,
-          // The hint action and keyboard have their own fixed area.
-          // Scrolling a long quote cannot move them off-screen.
-          bottomNavigationBar: SafeArea(
-            top: false,
-            minimum: const EdgeInsets.only(bottom: 4),
-            child: Center(
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                  child: complete
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: FilledButton.icon(
-                            onPressed: state.busy
-                                ? null
-                                : state.attempt.reveal == null
-                                    ? controller.finishWithoutBonus
-                                    : () => _goHome(
-                                        context, ref, controller, state),
-                            icon: Icon(state.attempt.reveal == null
-                                ? Icons.check_circle_rounded
-                                : Icons.home_rounded),
-                            label: Text(state.attempt.reveal == null
-                                ? 'Пропустить блиц'
-                                : 'На главную'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: PrufaniColors.primaryDark,
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                            ),
-                          ),
-                        )
-                      : ended
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: SizedBox(
-                                  width: double.infinity,
-                                  child: FilledButton.icon(
-                                    onPressed: state.busy
-                                        ? null
-                                        : () =>
-                                            _restart(context, ref, controller),
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    label: Text((state.wallet?.lives ?? 0) == 0
-                                        ? 'Проверить запас жизней'
-                                        : 'Начать заново'),
-                                    style: FilledButton.styleFrom(
-                                        backgroundColor:
-                                            PrufaniColors.primaryDark,
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 15)),
-                                  )))
-                          : Column(mainAxisSize: MainAxisSize.min, children: [
-                              PrufaniKeyboard(
-                                attempt: state.attempt,
-                                enabled: state.canType,
-                                onKey: controller.input,
-                                compact: MediaQuery.sizeOf(context).height < 640,
-                              ),
-                            ]),
-                ),
-              ),
-            ),
-          ),
-          body: Stack(children: [
-            Positioned.fill(
-              child: Image.asset(
-                'assets/prufani/backgrounds/home_sticker_paper.webp',
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-              ),
-            ),
-            SafeArea(
-              bottom: false,
+        child: Stack(children: [
+          Scaffold(
+            backgroundColor: PrufaniColors.cream,
+            resizeToAvoidBottomInset: true,
+            // The hint action and keyboard have their own fixed area.
+            // Scrolling a long quote cannot move them off-screen.
+            bottomNavigationBar: SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 4),
               child: Center(
+                heightFactor: 1,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
-                    child: Column(children: [
-                      PrufaniPlayHeader(
-                        onBack: () => _goHome(context, ref, controller, state),
-                        wallet: state.wallet,
-                        attempt: state.attempt,
-                        exitEnabled: state.canLeave,
-                        onHelp: () => showPrufaniGameGuide(context),
-                      ),
-                      const SizedBox(height: 5),
-                      SizedBox(
-                        height: 3,
-                        child: state.initializing || state.busy
-                            ? const LinearProgressIndicator(
-                                color: PrufaniColors.primary, minHeight: 3)
-                            : null,
-                      ),
-                      if (warning != null) ...[
-                        const SizedBox(height: 6),
-                        _GameStatusBanner(
-                          message: warning,
-                          error: state.isError,
-                          onRetry: hasPending || state.isError
-                              ? (state.busy ? null : controller.retry)
-                              : null,
-                          retryLabel: hasPending ? 'Повторить' : 'Обновить',
-                        ),
-                      ] else if (hasPending && !state.busy) ...[
-                        const SizedBox(height: 6),
-                        _GameStatusBanner(
-                          message: 'Осталась непроверенная буква. Повтори ввод.',
-                          error: true,
-                          onRetry: state.busy ? null : controller.retry,
-                          retryLabel: 'Повторить',
-                        ),
-                      ],
-                      if (!complete && !paused && !state.attempt.paidRound &&
-                          state.wallet != null &&
-                          state.wallet!.lives == 0) ...[
-                        const SizedBox(height: 6),
-                        const _NoLivesBanner(),
-                      ],
-                      const SizedBox(height: 8),
-                      // A constrained viewport is the ONLY scrolling part of
-                      // the active game page, with a visible right-side track.
-                      Expanded(
-                        child: complete
-                            ? SingleChildScrollView(
-                                child: _SolvedPanel(state: state, onAnswer: controller.answerAuthor))
-                            : ended
-                                ? SingleChildScrollView(
-                                    child: _RoundEndedPanel(state: state))
-                                : PrufaniBoardViewport(
-                                    attempt: state.attempt,
-                                    selectedPosition: state.selectedPosition,
-                                    wrongPosition: state.wrongFlash
-                                        ? state.feedbackPosition
-                                        : null,
-                                    feedbackPosition: state.feedbackPosition,
-                                    feedbackLetter: state.feedbackLetter,
-                                    enabled: !paused && !state.busy &&
-                                        !hasPending &&
-                                        !state.needsRefresh,
-                                    onSelect: controller.select,
-                                    wallet: state.wallet,
-                                    onHint: () => _confirmHint(context, controller, state),
-                                  ),
-                      ),
-                    ]),
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    child: complete
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: FilledButton.icon(
+                              onPressed: state.busy
+                                  ? null
+                                  : state.attempt.reveal == null
+                                      ? controller.finishWithoutBonus
+                                      : () => _goHome(
+                                          context, ref, controller, state),
+                              icon: Icon(state.attempt.reveal == null
+                                  ? Icons.check_circle_rounded
+                                  : Icons.home_rounded),
+                              label: Text(state.attempt.reveal == null
+                                  ? 'Пропустить блиц'
+                                  : 'На главную'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: PrufaniColors.primaryDark,
+                                padding: const EdgeInsets.symmetric(vertical: 15),
+                              ),
+                            ),
+                          )
+                        : ended
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: SizedBox(
+                                    width: double.infinity,
+                                    child: FilledButton.icon(
+                                      onPressed: state.busy
+                                          ? null
+                                          : () =>
+                                              _restart(context, ref, controller),
+                                      icon: const Icon(Icons.refresh_rounded),
+                                      label: Text((state.wallet?.lives ?? 0) == 0
+                                          ? 'Проверить запас жизней'
+                                          : 'Начать заново'),
+                                      style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              PrufaniColors.primaryDark,
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 15)),
+                                    )))
+                            : Column(mainAxisSize: MainAxisSize.min, children: [
+                                PrufaniKeyboard(
+                                  attempt: state.attempt,
+                                  enabled: state.canType,
+                                  onKey: controller.input,
+                                  compact: MediaQuery.sizeOf(context).height < 640,
+                                ),
+                              ]),
                   ),
                 ),
               ),
             ),
-            Positioned.fill(
-              child: paused
-                  ? _RoundPauseOverlay(
-                      state: state,
-                      onContinue: controller.continueWithLife,
-                      onExit: () => _goHome(context, ref, controller, state),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ]),
-        ),
+            body: Stack(children: [
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/prufani/backgrounds/home_sticker_paper.webp',
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                ),
+              ),
+              SafeArea(
+                bottom: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
+                      child: Column(children: [
+                        PrufaniPlayHeader(
+                          onBack: () => _goHome(context, ref, controller, state),
+                          wallet: state.wallet,
+                          attempt: state.attempt,
+                          exitEnabled: state.canLeave,
+                          onHelp: () => showPrufaniGameGuide(context),
+                        ),
+                        const SizedBox(height: 5),
+                        SizedBox(
+                          height: 3,
+                          child: state.initializing || state.busy
+                              ? const LinearProgressIndicator(
+                                  color: PrufaniColors.primary, minHeight: 3)
+                              : null,
+                        ),
+                        if (warning != null) ...[
+                          const SizedBox(height: 6),
+                          _GameStatusBanner(
+                            message: warning,
+                            error: state.isError,
+                            onRetry: hasPending || state.isError
+                                ? (state.busy ? null : controller.retry)
+                                : null,
+                            retryLabel: hasPending ? 'Повторить' : 'Обновить',
+                          ),
+                        ] else if (hasPending && !state.busy) ...[
+                          const SizedBox(height: 6),
+                          _GameStatusBanner(
+                            message: 'Осталась непроверенная буква. Повтори ввод.',
+                            error: true,
+                            onRetry: state.busy ? null : controller.retry,
+                            retryLabel: 'Повторить',
+                          ),
+                        ],
+                        if (!complete && !paused && !state.attempt.paidRound &&
+                            state.wallet != null &&
+                            state.wallet!.lives == 0) ...[
+                          const SizedBox(height: 6),
+                          const _NoLivesBanner(),
+                        ],
+                        const SizedBox(height: 8),
+                        // A constrained viewport is the ONLY scrolling part of
+                        // the active game page, with a visible right-side track.
+                        Expanded(
+                          child: complete
+                              ? SingleChildScrollView(
+                                  child: _SolvedPanel(state: state, onAnswer: controller.answerAuthor))
+                              : ended
+                                  ? SingleChildScrollView(
+                                      child: _RoundEndedPanel(state: state))
+                                  : PrufaniBoardViewport(
+                                      attempt: state.attempt,
+                                      selectedPosition: state.selectedPosition,
+                                      wrongPosition: state.wrongFlash
+                                          ? state.feedbackPosition
+                                          : null,
+                                      feedbackPosition: state.feedbackPosition,
+                                      feedbackLetter: state.feedbackLetter,
+                                      enabled: !paused && !state.busy &&
+                                          !hasPending &&
+                                          !state.needsRefresh,
+                                      onSelect: controller.select,
+                                      wallet: state.wallet,
+                                      onHint: () => _confirmHint(context, controller, state),
+                                    ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          Positioned.fill(
+            child: paused
+                ? _RoundPauseOverlay(
+                    state: state,
+                    onContinue: controller.continueWithLife,
+                    onExit: () => _goHome(context, ref, controller, state),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ]),
       ),
     );
   }
@@ -729,7 +731,7 @@ class _RoundPauseOverlay extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () {},
         child: ColoredBox(
-          color: const Color(0x99502F68),
+          color: const Color(0x80402760),
           child: SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -747,15 +749,38 @@ class _RoundPauseOverlay extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.heart_broken_rounded,
-                              color: PrufaniColors.primaryDark, size: 32),
-                          const SizedBox(height: 10),
+                          Semantics(
+                            label: 'Попытки исчерпаны',
+                            excludeSemantics: true,
+                            child: Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (var i = 0; i < state.attempt.triesPerLife; i++)
+                                  Container(
+                                    width: 37,
+                                    height: 37,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFBE0EA),
+                                      borderRadius: BorderRadius.circular(11),
+                                      border: Border.all(color: const Color(0xFFF0BACF)),
+                                    ),
+                                    child: const Icon(Icons.close_rounded,
+                                        color: Color(0xFFA53B65), size: 20),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           const Text(
                             'Попытки закончились',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
                           ),
-                          Text('Открыто клеток: $filled из ${letters.length}'),
+                          const SizedBox(height: 8),
+                          Text('Открыто $filled из ${letters.length}',
+                              style: const TextStyle(color: PrufaniColors.primaryDark)),
                           Text('Жизни: ${state.wallet?.lives ?? '—'}'),
                           if (state.message case final message?)
                             Text(message, textAlign: TextAlign.center),
@@ -795,15 +820,39 @@ class _RoundPauseActions extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FilledButton.icon(
+          FilledButton(
             onPressed: busy ? null : onContinue,
-            icon: const Icon(Icons.favorite_rounded),
-            label: const Text('Продолжить за 1 жизнь · +3 попытки'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFFDB68),
+              foregroundColor: PrufaniColors.ink,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Продолжить', style: TextStyle(fontWeight: FontWeight.w900)),
+                Text('−1 жизнь  ·  +3 попытки'),
+              ],
+            ),
           ),
-          OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.ondemand_video_rounded),
-            label: const Text('Реклама · +3 попытки (скоро)'),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0E7FA),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.ondemand_video_rounded, color: PrufaniColors.primaryDark),
+                SizedBox(width: 8),
+                Expanded(child: Text('Реклама · +3 попытки')),
+                SizedBox(width: 6),
+                Text('Скоро', style: TextStyle(
+                  color: PrufaniColors.primaryDark, fontWeight: FontWeight.w800,
+                )),
+              ],
+            ),
           ),
           TextButton(
             onPressed: busy ? null : onExit,
