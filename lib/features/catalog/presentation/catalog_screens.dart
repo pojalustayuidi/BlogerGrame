@@ -141,6 +141,7 @@ class PrufaniCategoriesPage extends ConsumerWidget {
   ) =>
       PrufaniCategoryCard(
         key: ValueKey(progress.category.slug),
+        category: progress.category,
         progress: progress,
         onTap: progress.isEmpty
             ? null
@@ -465,7 +466,7 @@ class _CatalogScaffold extends StatelessWidget {
           body: Stack(children: [
             Positioned.fill(
                 child:
-                    Image.asset(PrufaniAssets.background, fit: BoxFit.cover)),
+                    Image.asset('assets/prufani/backgrounds/home_sticker_paper.webp', fit: BoxFit.cover)),
             SafeArea(
                 bottom: false,
                 child: Center(
@@ -594,33 +595,40 @@ class _LevelHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: categorySurface(slug),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xCBFFFFFF)),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF8437D5), Color(0xFF55209F)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: catalogCardShadow,
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 11, 14, 11),
+          padding: const EdgeInsets.fromLTRB(18, 6, 8, 6),
           child: Row(
             children: [
-              Image.asset(
-                categoryIllustration(slug),
-                width: 46,
-                height: 46,
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: _catalogTitleStyle),
+                    Text(title, style: _catalogTitleStyle.copyWith(color: Colors.white)),
                     if (total > 0) ...[
                       const SizedBox(height: 6),
-                      PrufaniCatalogProgress(completed: completed, total: total),
+                      PrufaniCatalogProgress(
+                        completed: completed,
+                        total: total,
+                        onPurple: true,
+                      ),
                     ],
                   ],
                 ),
+              ),
+              const SizedBox(width: 8),
+              Image.asset(
+                PrufaniAssets.categorySticker(slug),
+                width: 84,
+                height: 96,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
               ),
             ],
           ),

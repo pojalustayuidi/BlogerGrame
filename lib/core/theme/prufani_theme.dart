@@ -21,6 +21,12 @@ abstract final class PrufaniColors {
 /// Only paths from the user's supplied Asset Kit. No screenshots are embedded
 /// in the actual UI; cards, labels and progress bars are real Flutter widgets.
 abstract final class PrufaniAssets {
+  static String categorySticker(String? slug) => switch (slug) {
+        'bloggers' => 'assets/prufani/illustrations/home_bloggers_sticker.webp',
+        'tiktokers' => 'assets/prufani/illustrations/home_tiktokers_sticker.webp',
+        _ => 'assets/prufani/illustrations/home_streamers_sticker.webp',
+      };
+
   static const logo = 'assets/prufani/brand/prufani_logo.png';
   static const loadingBackground = 'assets/prufani/loading/loading_background.jpg';
   static const readingMascot = 'assets/prufani/loading/mascot_reading.png';

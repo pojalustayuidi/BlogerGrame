@@ -8,27 +8,17 @@ const catalogCardShadow = <BoxShadow>[
   BoxShadow(color: Color(0x19633B9E), blurRadius: 14, offset: Offset(0, 4)),
 ];
 
-String categoryIllustration(String slug) => switch (slug) {
-      'bloggers' => PrufaniAssets.bloggers,
-      'tiktokers' => PrufaniAssets.tiktokers,
-      _ => PrufaniAssets.streamers,
-    };
-
-Color categorySurface(String slug) => switch (slug) {
-      'bloggers' => PrufaniColors.blogger,
-      'tiktokers' => PrufaniColors.tiktoker,
-      _ => PrufaniColors.streamer,
-    };
-
 class PrufaniCatalogProgress extends StatelessWidget {
   const PrufaniCatalogProgress({
     super.key,
     required this.completed,
     required this.total,
+    this.onPurple = false,
   });
 
   final int completed;
   final int total;
+  final bool onPurple;
 
   @override
   Widget build(BuildContext context) {
@@ -44,8 +34,8 @@ class PrufaniCatalogProgress extends StatelessWidget {
       children: [
         Text(
           '$completed из $total пройдено',
-          style: const TextStyle(
-            color: PrufaniColors.primaryDark,
+          style: TextStyle(
+            color: onPurple ? Colors.white : PrufaniColors.primaryDark,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -63,8 +53,8 @@ class PrufaniCatalogProgress extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: value,
                 minHeight: 5,
-                color: PrufaniColors.primaryDark,
-                backgroundColor: const Color(0x245536BA),
+                color: const Color(0xFFFFC328),
+                backgroundColor: onPurple ? Colors.white38 : const Color(0x245536BA),
               ),
             ),
           ),
@@ -77,25 +67,29 @@ class PrufaniCatalogProgress extends StatelessWidget {
 class PrufaniCategoryCard extends StatelessWidget {
   const PrufaniCategoryCard({
     super.key,
+    required this.category,
     required this.progress,
+    this.selected = false,
     required this.onTap,
   });
 
-  final PrufaniCategoryProgress progress;
+  final GameCategory category;
+  final bool selected;
+  final PrufaniCategoryProgress? progress;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final category = progress.category;
-    final completed = progress.completed;
-    final total = progress.total;
+    final completed = progress?.completed;
+    final total = progress?.total ?? category.levels;
     final enabled = onTap != null;
     final radius = BorderRadius.circular(22);
     final summary =
-        progress.isEmpty ? 'пока нет уровней' : '$completed из $total пройдено';
+        completed == null ? 'Уровней: $total' : '$completed из $total пройдено';
 
     return Semantics(
       label: '${category.title}, $summary',
+      selected: selected,
       button: enabled,
       enabled: enabled,
       onTap: onTap,
@@ -105,9 +99,9 @@ class PrufaniCategoryCard extends StatelessWidget {
         borderRadius: radius,
         child: Ink(
           decoration: BoxDecoration(
-            color: categorySurface(category.slug),
+            color: selected ? const Color(0xFFE8D6FF) : const Color(0xFFFFEEDC),
             borderRadius: radius,
-            border: Border.all(color: const Color(0xCBFFFFFF), width: 1.4),
+            border: Border.all(color: selected ? PrufaniColors.primary : Colors.white, width: 2),
             boxShadow: catalogCardShadow,
           ),
           child: InkWell(
@@ -117,21 +111,14 @@ class PrufaniCategoryCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 64,
+                  Image.asset(
+                    PrufaniAssets.categorySticker(category.slug),
+                    width: 62,
                     height: 64,
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xBFFFFFFF),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Image.asset(
-                      categoryIllustration(category.slug),
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    ),
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,17 +133,17 @@ class PrufaniCategoryCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        PrufaniCatalogProgress(
-                          completed: completed,
-                          total: total,
-                        ),
+                        if (completed == null)
+                          Text(summary)
+                        else
+                          PrufaniCatalogProgress(completed: completed, total: total),
                       ],
                     ),
                   ),
                   if (enabled) ...[
                     const SizedBox(width: 8),
-                    const Icon(
-                      Icons.chevron_right_rounded,
+                    Icon(
+                      selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
                       color: PrufaniColors.primaryDark,
                     ),
                   ],
@@ -206,8 +193,8 @@ class PrufaniLevelTile extends StatelessWidget {
           const Color(0xFF206744),
         ),
       PrufaniLevelTileStatus.ready || PrufaniLevelTileStatus.resume => (
-          PrufaniColors.lavender,
-          PrufaniColors.primaryDark,
+          const Color(0xFF792CE3),
+          Colors.white,
         ),
       _ => (const Color(0xFFF0EAF3), const Color(0xFF65576F)),
     };
@@ -226,9 +213,17 @@ class PrufaniLevelTile extends StatelessWidget {
         child: Ink(
           decoration: BoxDecoration(
             color: surface,
+            boxShadow: catalogCardShadow,
+            gradient: current
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF9950FF), Color(0xFF6415CE)],
+                  )
+                : null,
             borderRadius: radius,
             border: Border.all(
-              color: current ? PrufaniColors.primary : const Color(0xDFFFFFFF),
+              color: Colors.white,
               width: current ? 2 : 1,
             ),
           ),

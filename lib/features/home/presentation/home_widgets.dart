@@ -374,12 +374,6 @@ class PrufaniProgressCard extends StatelessWidget {
         : overview.canResume
             ? 'Продолжить · уровень $level'
             : 'Играть · уровень $level';
-    final sticker = switch (overview.category?.slug) {
-      'bloggers' => 'home_bloggers_sticker',
-      'tiktokers' => 'home_tiktokers_sticker',
-      _ => 'home_streamers_sticker',
-    };
-
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
@@ -467,7 +461,7 @@ class PrufaniProgressCard extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Image.asset(
-                    'assets/prufani/illustrations/$sticker.webp',
+                    PrufaniAssets.categorySticker(overview.category?.slug),
                     height: 146,
                     fit: BoxFit.contain,
                     excludeFromSemantics: true,
@@ -484,28 +478,6 @@ class PrufaniProgressCard extends StatelessWidget {
         ]),
       ),
     );
-  }
-}
-
-/// Kept as a compatibility name for older imports in this codebase.
-class ProgressHeroCard extends StatelessWidget {
-  const ProgressHeroCard(
-      {super.key, required this.overview, required this.onContinue});
-  final HomeOverview overview;
-  final VoidCallback onContinue;
-  @override
-  Widget build(BuildContext context) =>
-      PrufaniProgressCard(overview: overview, onPrimaryAction: onContinue);
-}
-
-String categoryAsset(String? slug) {
-  switch (slug) {
-    case 'bloggers':
-      return PrufaniAssets.bloggers;
-    case 'tiktokers':
-      return PrufaniAssets.tiktokers;
-    default:
-      return PrufaniAssets.streamers;
   }
 }
 
